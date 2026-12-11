@@ -1,5 +1,11 @@
-node_modules/
 .DS_Store
-.idea/
+.idea
+.vscode
+node_modules
+/.npmrc
+/docs/.vitepress/cache/
+/docs/.vitepress/dist/
+/.scratch/
 # 其他产品分支留下的未跟踪构建产物
-docs/
+/docs/.vuepress/
+/docs/product-design/

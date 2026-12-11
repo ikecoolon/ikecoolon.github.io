@@ -1,0 +1,23 @@
+{
+  "name": "service-chain-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "跨年服务接龙需求与原型",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "docs:dev": "node scripts/kill-port.mjs 8080 && vitepress dev docs --host localhost --port 8080",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "node scripts/kill-port.mjs 8080 && vitepress preview docs --host localhost --port 8080",
+    "docs:check": "node scripts/check-docs.mjs"
+  },
+  "devDependencies": {
+    "gray-matter": "4.0.3",
+    "typescript": "~5.9.3",
+    "vitepress": "1.6.4",
+    "vue": "3.5.40"
+  },
+  "packageManager": "pnpm@11.7.0"
+}

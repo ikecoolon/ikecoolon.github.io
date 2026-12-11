@@ -1,0 +1,8 @@
+:root {
+  --vp-font-family-base: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+.vp-doc .prototype-group { border-color: var(--vp-c-divider); }
+.vp-doc .related { color: var(--vp-c-text-2); }
+/* Embedded prototypes keep their own viewport and styles. */
+.vp-doc .html-preview-container { overflow-x: auto; justify-content: flex-start; }
+.vp-doc .mobile-container { flex-shrink: 0; }

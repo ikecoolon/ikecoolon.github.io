@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>查询 · 跨年服务接龙</title>
+<style>
+  :root {
+    --bg: #fbf6f0;
+    --card: #ffffff;
+    --text: #2b2420;
+    --muted: #8a7d73;
+    --line: #ecdfd3;
+    --accent: #b4532a;
+    --accent-soft: #f6e4d9;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1815;
+      --card: #27211d;
+      --text: #f1e8e0;
+      --muted: #a89a8e;
+      --line: #3a312b;
+      --accent: #e08a5f;
+      --accent-soft: #3a2a21;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0 16px calc(32px + env(safe-area-inset-bottom, 0px));
+  }
+  h1 {
+    margin: 0;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 0 12px;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: .04em;
+  }
+  .search {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 8px 0 10px;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+    background: var(--bg);
+  }
+  .search input {
+    width: 100%;
+    font: inherit;
+    font-size: 17px;
+    padding: 12px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--text);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .search input:focus { border-color: var(--accent); }
+  .count { margin: 4px 2px 10px; font-size: 14px; color: var(--muted); }
+  .mine {
+    margin: 8px 0 18px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--accent-soft);
+    border: 1.5px solid var(--accent);
+  }
+  .mine h2 { margin: 0 0 10px; font-size: 18px; color: var(--accent); }
+  .mine .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .mine .card + .card { margin-top: 10px; }
+  .mine .label { font-size: 15px; color: var(--muted); }
+  .mine .label b { color: var(--text); font-weight: 600; }
+  .mine .svc { margin-top: 4px; font-size: 19px; font-weight: 600; word-break: break-word; }
+  .mine + .mine { margin-top: -6px; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+  }
+  .pair { font-weight: 600; word-break: break-word; }
+  .pair .arrow { color: var(--accent); margin: 0 .35em; font-weight: 400; }
+  .pair .idx { color: var(--muted); font-weight: 400; font-size: 13px; margin-right: .5em; font-variant-numeric: tabular-nums; }
+  .svc-line { margin-top: 2px; word-break: break-word; }
+  .note { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); font-weight: 400; }
+  mark { background: none; color: var(--accent); font-weight: 700; }
+  ul.list li.empty { background: none; border: 0; }
+  .empty, .error { padding: 32px 8px; text-align: center; color: var(--muted); }
+  .error { color: var(--text); font-size: 17px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>跨年服务接龙</h1>
+  <div id="app"></div>
+</div>
+<script>window.LOOKUP_DATA = {"v":1,"r":[["夏蓝","做一桌家常菜（4 人）","陪孩子拼一次乐高",0],["林一舟","请吃一顿火锅","帮修一次自行车",-1],["江月","蒸一锅手工包子","插一束鲜花",0],["林小禾","折 20 只纸鹤","陪玩一下午桌游",-1],["许静","包 50 个荠菜饺子","织一条围巾",-1],["唐文","帮剪一次视频","请吃一顿烤肉",-1],["温言","为你代祷一个月","送一本灵修日记",-1],["秦朗","送一箱橙子","请吃一顿西餐（150 以内）",1],["林小满","画一幅专属头像","教一首儿歌手势舞",-1],["顾北","请吃一顿早茶","帮写一首藏头诗",-1],["唐果","录一首点歌","陪写一次寒假作业",-1],["叶知秋","写一幅春联","请吃一顿酸菜鱼",-1],["许诺","周末来我家吃住一天","做一份年夜饭凉菜",-1],["宋启明","帮整理一次电脑","送一罐自酿梅子酒",-1],["Daniel","帮调一次网络路由器","陪跑一次 5 公里",-1],["何嘉","辅导一次初中数学","送一套拼图",-1],["程橙","帮设计一张海报","陪逛一次博物馆",-1],["孟夏","煲一锅老火汤","帮修一次手机贴膜",-1],["方小树","讲一个原创故事","送一套自制书签",-1],["陆川","帮搬一次家","陪去一次动物园",-1],["柯南星","帮刷一面墙","陪看一次日出",-1],["Grace","教一节英语口语","送一套手冲咖啡豆",-1],["周远山","帮装一次家具","带一次城郊徒步",-1],["苏晴","烤一盒曼越莓饼干","陪逛一次花市",-1],["何乐","表演一段魔术","陪打一场羽毛球",-1],["周可可","教 3 节尤克里里","手写一张新年贺卡",-1],["方舟","帮做一份简历","带一次夜钓",-1],["白露","送一盆多肉","教做一次手工皂",-1],["何牧","帮拍一组全家福","请喝一次精品咖啡",-1],["余音","做一个生日蛋糕","陪练一次钢琴",-1]]};</script>
+<script>
+(async function () {
+  'use strict';
+  var app = document.getElementById('app');
+  var NOTE = '二选一，活动后商量';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function showError() {
+    app.innerHTML = '<div class="error">查询页还没有数据，请向主持人索取最新的查询页</div>';
+  }
+
+  function normalize(data) {
+    if (!data || data.v !== 1 || !Array.isArray(data.r) || data.r.length < 2) return null;
+    var rows = [];
+    for (var i = 0; i < data.r.length; i++) {
+      var r = data.r[i];
+      if (!Array.isArray(r) || typeof r[0] !== 'string' || !r[0].trim()) return null;
+      var c = r[3] === 0 || r[3] === 1 ? r[3] : -1;
+      rows.push({ name: r[0].trim(), s: [String(r[1] == null ? '' : r[1]), String(r[2] == null ? '' : r[2])], chosen: c });
+    }
+    return rows;
+  }
+
+  var rows = normalize(window.LOOKUP_DATA);
+  if (!rows) return showError();
+
+  var n = rows.length;
+
+  function serviceText(p) {
+    return p.chosen === -1 ? p.s[0] + ' / ' + p.s[1] : p.s[p.chosen];
+  }
+
+  function hl(text, q) {
+    if (!q) return esc(text);
+    var lower = text.toLowerCase();
+    var out = '', pos = 0, idx;
+    while ((idx = lower.indexOf(q, pos)) !== -1) {
+      out += esc(text.slice(pos, idx)) + '<mark>' + esc(text.slice(idx, idx + q.length)) + '</mark>';
+      pos = idx + q.length;
+    }
+    return out + esc(text.slice(pos));
+  }
+
+  function serviceHtml(p, q) {
+    var html = hl(serviceText(p), q);
+    if (p.chosen === -1) html += '<span class="note">' + NOTE + '</span>';
+    return html;
+  }
+
+  app.innerHTML =
+    '<div class="search"><input id="q" type="search" placeholder="搜你的名字或服务" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>' +
+    '<div id="mine"></div><div class="count" id="count"></div><ul class="list" id="list"></ul>';
+
+  var input = document.getElementById('q');
+  var mineEl = document.getElementById('mine');
+  var countEl = document.getElementById('count');
+  var listEl = document.getElementById('list');
+
+  function render() {
+    var raw = input.value.trim();
+    var q = raw.toLowerCase();
+
+    var mineHtml = '';
+    if (raw) {
+      for (var i = 0; i < n; i++) {
+        if (rows[i].name !== raw) continue;
+        var me = rows[i];
+        var to = rows[(i + 1) % n];
+        var from = rows[(i - 1 + n) % n];
+        mineHtml +=
+          '<section class="mine"><h2>我的结果</h2>' +
+          '<div class="card"><div class="label">我送给 <b>' + esc(to.name) + '</b>：</div>' +
+          '<div class="svc">' + serviceHtml(me, '') + '</div></div>' +
+          '<div class="card"><div class="label">我收到 <b>' + esc(from.name) + '</b> 的：</div>' +
+          '<div class="svc">' + serviceHtml(from, '') + '</div></div>' +
+          '</section>';
+      }
+    }
+    mineEl.innerHTML = mineHtml;
+
+    var items = [];
+    for (var j = 0; j < n; j++) {
+      var g = rows[j], r = rows[(j + 1) % n];
+      if (q) {
+        var hit = g.name.toLowerCase().indexOf(q) !== -1 ||
+          r.name.toLowerCase().indexOf(q) !== -1 ||
+          serviceText(g).toLowerCase().indexOf(q) !== -1;
+        if (!hit) continue;
+      }
+      items.push(
+        '<li><div class="pair"><span class="idx">' + (j + 1) + '</span>' +
+        hl(g.name, q) + '<span class="arrow">→</span>' + hl(r.name, q) + '</div>' +
+        '<div class="svc-line">' + serviceHtml(g, q) + '</div></li>'
+      );
+    }
+
+    countEl.textContent = q ? '找到 ' + items.length + ' 环 / 共 ' + n + ' 环' : '共 ' + n + ' 环';
+    listEl.innerHTML = items.length ? items.join('') : '<li class="empty">没有匹配的结果</li>';
+  }
+
+  input.addEventListener('input', render);
+  render();
+})();
+</script>
+</body>
+</html>
