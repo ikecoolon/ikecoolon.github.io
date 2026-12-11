@@ -4,7 +4,7 @@ const PAGE_SIZE = 9;
 
 let state = SC.load();
 let history = SC.loadHistory();
-const ui = { confirm: null, query: '', copied: false };
+const ui = { confirm: null, query: '', builtAt: null };
 
 // ---------- 派生 ----------
 const curMatch = (s) => s.matches[s.matches.length - 1] || null;
@@ -243,23 +243,24 @@ const A = {
       if (s.choices[id] === +si) delete s.choices[id];
       else s.choices[id] = +si;
     }),
-  done: async () => {
-    await makeLookup();
-    act((s) => void (s.screen = { type: 'done' }));
-  },
-  relink: async () => {
-    await makeLookup();
+  done: () => act((s) => void (s.screen = { type: 'done' })),
+  async download() {
+    const html = await SC.buildLookupHtml(SC.lookupPayload(state));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    a.download = 'index.html';
+    a.click();
+    ui.builtAt = Date.now();
     render();
   },
-  copy: async () => {
-    try {
-      await navigator.clipboard.writeText(state.lookup.url);
-      ui.copied = true;
-      render();
-      setTimeout(() => ((ui.copied = false), render()), 1500);
-    } catch {}
+  async preview() {
+    const html = await SC.buildLookupHtml(SC.lookupPayload(state));
+    window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
   },
-  openLookup: () => window.open(state.lookup.url, '_blank'),
+  saveUrl() {
+    const v = document.getElementById('lookupUrl').value.trim();
+    act((s) => void (s.lookup = v ? { url: v } : null));
+  },
 };
 
 function startTurn(s, k) {
@@ -271,12 +272,6 @@ function startTurn(s, k) {
   const done = s.cards.slice(0, k).map((c) => ({ giver: c.giver, winner: c.winner }));
   s.turn = { k, cat: null, page: 0, order: SC.shuffle(SC.availableFor(s.cards[k].winner, done)) };
   s.screen = { type: 'wall' };
-}
-
-async function makeLookup() {
-  const data = await SC.pack(SC.lookupPayload(state));
-  const url = new URL('lookup.html', location.href).href + '#d=' + data;
-  act((s) => void (s.lookup = { url, len: url.length, at: Date.now() }), { record: false });
 }
 
 let inlineMsg = '';
@@ -473,11 +468,9 @@ function renderChain() {
     });
     results = hit.length ? hit.slice(0, 8).map((g) => linkCard(s, g, true)).join('') : '<div class="muted">没有匹配</div>';
   }
-  const lk = s.lookup
-    ? `<div class="row muted">查询链接 ${s.lookup.len} 字符 · ${new Date(s.lookup.at).toLocaleTimeString()} 生成</div>
-       <div class="url">${esc(s.lookup.url)}</div>
-       <div class="row">${btn(ui.copied ? '已复制' : '复制链接', 'copy')}${btn('打开查询页', 'openLookup')}${btn('重新生成查询链接', 'relink')}</div>`
-    : '';
+  const lk = `<div class="row">${btn('下载查询页', 'download', '', 'primary')}${btn('预览查询页', 'preview')}
+      <span class="muted">${ui.builtAt ? new Date(ui.builtAt).toLocaleTimeString() + ' 已下载；补记选择后重新下载上传' : '数据写在页面里，上传到服务器后生效'}</span></div>
+    <div class="row"><input type="url" id="lookupUrl" placeholder="查询页网址（用于展示窗二维码）" value="${esc(s.lookup ? s.lookup.url : '')}">${btn('保存网址', 'saveUrl')}</div>`;
   return `<section><h2>接龙 <small>已揭晓 ${revealed} / ${n}（含指定卡 ${s.cards.filter((c) => c.giver).length} 环）</small></h2>
     <div class="row">${btn('下一位', 'next', revealed < n ? '' : 'disabled', 'primary')}
       ${btn('分配完毕', 'done', '', s.screen.type === 'done' ? 'on' : '')}</div>
@@ -485,7 +478,7 @@ function renderChain() {
     <h2 style="margin-top:14px">搜索 <small>名字或服务，可投到大屏采访</small></h2>
     <input type="search" id="q" value="${esc(ui.query)}" placeholder="例如：火锅、何乐">
     ${results}
-    ${lk ? `<h2 style="margin-top:14px">查询链接</h2>${lk}` : ''}</section>`;
+    <h2 style="margin-top:14px">查询页</h2>${lk}</section>`;
 }
 
 function render() {

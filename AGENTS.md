@@ -13,4 +13,4 @@
 
 - `service-chain/` 为纯 HTML/JS，无构建。本地用 `npx serve service-chain` 打开。
 - 控制台写状态到 `localStorage` 并通过 `BroadcastChannel` 同步；展示窗只读。
-- 查询页的数据只放在链接 `#` 之后。
+- 查询页由控制台"下载查询页"生成，数据写在页面里；真实数据生成的查询页只临时上传到个人服务器，不提交到本仓库。

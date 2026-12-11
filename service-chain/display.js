@@ -1,6 +1,5 @@
 const { people, questions, samples, CATS, byId, esc, name } = SC;
 const PAGE_SIZE = 9;
-const QR_MAX = 1800; // 超过这个长度的链接，二维码在电视和 Zoom 上基本扫不出
 
 const stage = document.getElementById('stage');
 let state = SC.load();
@@ -123,13 +122,11 @@ const V = {
     }).join('');
     const url = s.lookup && s.lookup.url;
     let corner = '';
-    if (url && url.length <= QR_MAX && window.qrcode) {
+    if (url && window.qrcode) {
       const qr = qrcode(0, 'L');
       qr.addData(url);
       qr.make();
       corner = `<div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}扫码查询</div>`;
-    } else if (url) {
-      corner = `<div class="note">查询链接已发到群里</div>`;
     }
     return `<div class="screen"><div class="done-title">分配完毕 · ${n} 人连成一个大环</div>
       <div class="ring">${nodes}</div>
@@ -191,7 +188,7 @@ function render(s) {
   const type = s.screen.type;
   const view = V[type] || V.title;
   // 完成页在别的状态变化（如补记选择）时不重建，避免动画跳回开头
-  const key = JSON.stringify(s.screen) + (type === 'done' ? (s.lookup && s.lookup.at) : JSON.stringify(s));
+  const key = JSON.stringify(s.screen) + (type === 'done' ? (s.lookup && s.lookup.url) : JSON.stringify(s));
   if (type === 'done' && key === lastKey) return;
   lastKey = key;
   stopRing();

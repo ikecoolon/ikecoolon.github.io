@@ -165,23 +165,12 @@ window.SC = (() => {
     return [...ring.slice(k), ...ring.slice(0, k)];
   }
 
-  // ---------- 查询链接（数据只放在 # 之后） ----------
-  const b64url = (bytes) => {
-    let bin = '';
-    bytes.forEach((b) => (bin += String.fromCharCode(b)));
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  };
-  const unb64url = (str) => {
-    const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
-    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  };
-  async function pack(obj) {
-    const stream = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-    return b64url(new Uint8Array(await new Response(stream).arrayBuffer()));
-  }
-  async function unpack(str) {
-    const stream = new Blob([unb64url(str)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return JSON.parse(await new Response(stream).text());
+  // ---------- 查询页（数据硬编码进页面） ----------
+  async function buildLookupHtml(payload) {
+    const tpl = await (await fetch('lookup.html', { cache: 'no-store' })).text();
+    const json = JSON.stringify(payload).replace(/</g, '\\u003c');
+    const tag = `<script>window.LOOKUP_DATA = ${json};<\/script>`;
+    return tpl.replace('<!-- LOOKUP_DATA -->', tag);
   }
 
   // 接龙顺序列出每个人：[姓名, 服务1, 服务2, 选定序号或 -1]
@@ -219,8 +208,7 @@ window.SC = (() => {
     availableFor,
     generateChain,
     feasible,
-    pack,
-    unpack,
+    buildLookupHtml,
     lookupPayload,
   };
 })();

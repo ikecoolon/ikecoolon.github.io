@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>查询 · 跨年服务接龙</title>
 <style>
@@ -113,6 +114,7 @@
   <h1>跨年服务接龙</h1>
   <div id="app"></div>
 </div>
+<!-- LOOKUP_DATA -->
 <script>
 (async function () {
   'use strict';
@@ -126,27 +128,7 @@
   }
 
   function showError() {
-    app.innerHTML = '<div class="error">链接无效或不完整，请向主持人重新索取链接</div>';
-  }
-
-  async function decode(str) {
-    var b64 = str.replace(/-/g, '+').replace(/_/g, '/');
-    while (b64.length % 4) b64 += '=';
-    var bin = atob(b64);
-    var bytes = Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
-    var json = await new Response(
-      new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    ).text();
-    return JSON.parse(json);
-  }
-
-  function readParam() {
-    var h = location.hash.replace(/^#/, '');
-    var parts = h.split('&');
-    for (var i = 0; i < parts.length; i++) {
-      if (parts[i].indexOf('d=') === 0) return parts[i].slice(2);
-    }
-    return '';
+    app.innerHTML = '<div class="error">查询页还没有数据，请向主持人索取最新的查询页</div>';
   }
 
   function normalize(data) {
@@ -161,14 +143,7 @@
     return rows;
   }
 
-  var rows;
-  try {
-    var d = readParam();
-    if (!d || !/^[A-Za-z0-9_-]+$/.test(d)) return showError();
-    rows = normalize(await decode(d));
-  } catch (e) {
-    rows = null;
-  }
+  var rows = normalize(window.LOOKUP_DATA);
   if (!rows) return showError();
 
   var n = rows.length;
@@ -246,7 +221,6 @@
   }
 
   input.addEventListener('input', render);
-  window.addEventListener('hashchange', function () { location.reload(); });
   render();
 })();
 </script>
