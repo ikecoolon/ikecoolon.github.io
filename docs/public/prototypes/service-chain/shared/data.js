@@ -80,7 +80,7 @@ window.DATA = (() => {
   ];
 
   // 地球仪画面顶部的经文（和合本），放在边缘，不占中间区域
-  const verse = { text: '各人要照所得的恩赐彼此服事，作神百般恩赐的好管家。', ref: '彼得前书 4:10' };
+  const verse = { text: '凡事都不可亏欠人，惟有彼此相爱要常以为亏欠，因为爱人的就完全了律法。', ref: '罗马书 13:8' };
 
   return { CATS, people, samples, questions, verse };
 })();
