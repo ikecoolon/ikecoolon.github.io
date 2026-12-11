@@ -268,6 +268,12 @@ const A = {
       const t = SC.globeTarget(s, SC.globeModel(s), Date.now());
       s.globe = { ...SC.freshGlobe(), yaw0: t.yaw };
     }, { record: false }),
+  focusKey: ({ key }) =>
+    act((s) => {
+      s.globe = s.globe || SC.freshGlobe();
+      s.globe.focus = key;
+      s.globe.zoom = Math.max(s.globe.zoom, SC.GLOBE_FOCUS_ZOOM);
+    }, { record: false }),
   pickSug: ({ i }) => {
     const it = suggestions(state, ui.query.trim())[+i];
     if (!it) return;
@@ -348,7 +354,7 @@ function matchRow(s) {
 function renderIntro(s) {
   const t = s.screen.type;
   return `<div class="block"><h3>开场画面</h3><div class="slots c2">${B('标题', 'title', { kind: t === 'title' ? 'on' : '' })}${B('服务一览', 'services', { kind: t === 'services' ? 'on' : '' })}</div></div>
-    ${globeBlock(s, t === 'services')}${searchBlock(s, '搜索服务 · 在地球仪上聚焦', '例如：火锅', t === 'services')}`;
+    ${globeBlock(s, t === 'services')}${starBlock(s, t === 'services')}${searchBlock(s, '搜索服务 · 在地球仪上聚焦', '例如：火锅', t === 'services')}`;
 }
 
 // 题目、选项和答案在左侧预览里看，右侧只放操作和状态
@@ -462,7 +468,7 @@ function suggestions(s, q) {
   let list;
   if (ui.tab === 'intro') {
     if (s.screen.type !== 'services') return [];
-    list = people.flatMap((p) => p.services.map((x, si) => ({ key: SC.svcKey(p.id, si), label: x.text, r: SC.rankMatch(q, [], x.text) })));
+    list = people.flatMap((p) => p.services.map((x, si) => ({ key: SC.svcKey(p.id, si), label: (x.star ? '★ ' : '') + x.text, r: SC.rankMatch(q, [], x.text) })));
   } else {
     if (!s.chain) return [];
     list = s.chain.map((g) => {
@@ -472,6 +478,16 @@ function suggestions(s, q) {
     });
   }
   return list.filter((x) => x.r >= 0).sort((a, b) => a.r - b.r).slice(0, 8);
+}
+
+// 亮点服务：提前标记的有趣服务，点一下在地球仪上聚焦，提示文字只给主持人看
+function starBlock(s, on) {
+  const stars = people.flatMap((p) => p.services.map((x, si) => ({ p, x, key: SC.svcKey(p.id, si) }))).filter((it) => it.x.star);
+  if (!stars.length) return '';
+  const focus = s.globe && s.globe.focus;
+  return `<div class="block"><h3>亮点服务 · ${stars.length} 项</h3>${stars.map((it) =>
+    `<button class="star ${on && focus === it.key ? 'on' : ''}" data-act="focusKey" data-key="${it.key}" ${on ? '' : 'disabled'}>
+      <span class="t">★ ${esc(it.x.text)}<span class="k">${esc(it.p.name)}</span></span><span class="n">${esc(it.x.star)}</span></button>`).join('')}</div>`;
 }
 
 function globeBlock(s, on) {

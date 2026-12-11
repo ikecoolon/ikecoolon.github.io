@@ -64,6 +64,8 @@
   .gtitle { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 52px; font-weight: 800; color: var(--gold); z-index: 2000; }
   .gl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 30px; color: var(--ink); will-change: transform, opacity; transform-origin: center; }
   .gl.svc { font-size: 30px; padding: 4px 16px; border-radius: 999px; background: #ffffff10; }
+  /* 亮点服务：只加一个小圆点，主持人知道即可 */
+  .gl.star::before { content: '●'; color: var(--gold); font-size: .45em; margin-right: .5em; vertical-align: .25em; }
   .gl.name { font-size: 34px; font-weight: 800; }
   .gl.link { font-size: 24px; color: var(--gold); }
   .gl.hot { color: #1b1b1b; background: var(--gold); padding: 4px 18px; border-radius: 999px; font-weight: 800; box-shadow: 0 6px 30px #0008; }

@@ -194,7 +194,7 @@ window.SC = (() => {
     let items;
     if (s.screen.type === 'services') {
       const rand = seeded(s.screen.seed);
-      items = people.flatMap((p) => p.services.map((x, si) => ({ kind: 'svc', key: svcKey(p.id, si), text: x.text })));
+      items = people.flatMap((p) => p.services.map((x, si) => ({ kind: 'svc', key: svcKey(p.id, si), text: x.text, star: !!x.star })));
       for (let i = items.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
         [items[i], items[j]] = [items[j], items[i]];

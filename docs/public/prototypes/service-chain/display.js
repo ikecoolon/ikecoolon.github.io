@@ -167,7 +167,7 @@ function buildGlobe(s) {
   }
   stage.innerHTML = `<div class="screen globe"><canvas width="1920" height="1080"></canvas>
     <div class="gtitle">${title}</div>
-    ${model.items.map((it) => `<div class="gl ${it.kind}">${esc(it.text)}</div>`).join('')}
+    ${model.items.map((it) => `<div class="gl ${it.kind}${it.star ? ' star' : ''}">${esc(it.text)}</div>`).join('')}
     <div class="band" hidden></div>${qr}</div>`;
   GL.model = model;
   GL.els = [...stage.querySelectorAll('.gl')];
