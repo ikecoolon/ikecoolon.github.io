@@ -258,11 +258,6 @@ const A = {
     }),
 
   // 地球仪视角：不进撤销历史
-  gZoom: ({ f }) =>
-    act((s) => {
-      s.globe = s.globe || SC.freshGlobe();
-      s.globe.zoom = clamp(s.globe.zoom * +f, 0.6, 3.2);
-    }, { record: false }),
   gReset: () =>
     act((s) => {
       const t = SC.globeTarget(s, SC.globeModel(s), Date.now());
@@ -491,8 +486,8 @@ function starBlock(s, on) {
 }
 
 function globeBlock(s, on) {
-  return `<div class="block"><h3>地球仪 · 也可在左侧预览上滚轮缩放、拖动旋转</h3>
-    <div class="slots c3">${B('放大', 'gZoom', { on, data: { f: 1.25 } })}${B('缩小', 'gZoom', { on, data: { f: 0.8 } })}${B('复位', 'gReset', { on })}</div></div>`;
+  return `<div class="block"><h3>地球仪 · 在左侧预览上滚轮缩放、拖动旋转</h3>
+    <div class="slots c2">${B('复位', 'gReset', { on })}<span></span></div></div>`;
 }
 
 function searchBlock(s, title, placeholder, on) {
@@ -521,6 +516,48 @@ function renderChain(s) {
     ${searchBlock(s, t === 'done' ? '搜索 · 在地球仪上聚焦' : '搜索 · 投到大屏', '名字或服务，例如：火锅、何乐', true)}`;
 }
 
+// 预览下方的主持人信息：大屏正在显示什么，以及只给主持人看的数字和细节
+const SCREEN_NAME = {
+  title: '标题', services: '服务一览', q: '题目', players: '选手亮相', win: 'PK 胜者', wall: '指定卡 · 类别墙', list: '指定卡 · 服务列表',
+  picked: '指定卡 · 指定结果', locks: '接龙初始状态', progress: '揭晓进度', link: '一环', done: '分配完毕',
+};
+function renderInfo(s) {
+  const t = s.screen.type;
+  const rows = [];
+  const add = (k, v) => rows.push(`<dt>${k}</dt><dd>${v}</dd>`);
+  const stars = people.reduce((n, p) => n + p.services.filter((x) => x.star).length, 0);
+  const focus = s.globe && s.globe.focus;
+  let sub = '';
+  if (t === 'services') {
+    add('规模', `${people.length} 人 · ${people.length * 2} 项服务 · 亮点 ${stars} 项`);
+    if (focus && focus.includes(':')) {
+      const v = SC.svcOf(focus);
+      add('聚焦', `${v.star ? '★ ' : ''}${esc(v.text)} <span class="muted">· ${esc(name(v.pid))}</span>`);
+    }
+  } else if (t === 'q' && s.screen.demo && s.demo) {
+    sub = `示例 ${s.demo.i + 1} / ${samples.length}`;
+    add('进度', STEP_LABEL[s.demo.step]);
+  } else if ((t === 'q' || t === 'players' || t === 'win') && curMatch(s)) {
+    const m = curMatch(s);
+    sub = `第 ${s.matches.length} 场`;
+    add('比分', `${esc(name(m.p[0]))} ${m.score[0]} : ${m.score[1]} ${esc(name(m.p[1]))} <span class="muted">· 先得 ${m.target} 分</span>`);
+    if (m.q && t === 'q') add('题目', `第 ${m.asked} 题 · ${m.q.id} · ${m.q.scored ? '已判分' : STEP_LABEL[m.q.step]}`);
+    add('题库', `剩 ${questions.length - s.qCursor} 题`);
+  } else if ((t === 'wall' || t === 'list' || t === 'picked') && s.turn && s.cards[s.turn.k]) {
+    const c = s.cards[s.turn.k];
+    sub = `第 ${s.turn.k + 1} / ${s.cards.length} 张`;
+    add('胜者', esc(name(c.winner)));
+    add('可选', `${s.turn.order.length} 项`);
+    if (c.giver) add('送出者', c.revealed ? esc(name(c.giver)) : '<span class="muted">未揭晓</span>');
+  } else if (s.chain && (t === 'progress' || t === 'link' || t === 'done' || t === 'locks')) {
+    add('揭晓', `${Object.keys(s.revealed).length} / ${s.chain.length}`);
+    const g = t === 'link' ? s.screen.giver : t === 'done' && focus && s.chain.includes(focus) ? focus : null;
+    if (g) add(t === 'link' ? '这一环' : '聚焦', `${esc(name(g))} → ${esc(name(receiverOf(s, g)))} <span class="muted">· ${esc(SC.linkText(s, g))}</span>`);
+    if (t === 'done') add('查询页', s.lookup ? '已填网址，大屏显示二维码' : '<span class="muted">未填网址，大屏不显示二维码</span>');
+  }
+  return `<div class="now">大屏正在显示：${SCREEN_NAME[t] || t}${sub ? `<span>${sub}</span>` : ''}</div>${rows.length ? `<dl>${rows.join('')}</dl>` : ''}`;
+}
+
 function renderPanel(s, tab) {
   if (tab === 'intro') return renderIntro(s);
   if (tab === 'pk') return renderPK(s);
@@ -536,12 +573,14 @@ function render() {
   if (!ui.tab) ui.tab = phaseOf(state);
   const focus = document.activeElement && document.activeElement.id === 'q';
   const caret = focus ? document.activeElement.selectionStart : 0;
-  const scroll = window.scrollY;
+  const panelEl = document.getElementById('panel');
+  const scroll = panelEl.scrollTop;
   document.getElementById('tabs').innerHTML = renderTabs();
   document.getElementById('tools').innerHTML = renderTools();
   document.getElementById('panel').innerHTML = renderPanel(state, ui.tab);
+  document.getElementById('info').innerHTML = renderInfo(state);
   document.getElementById('grab').classList.toggle('on', isGlobe(state));
-  window.scrollTo(0, scroll);
+  panelEl.scrollTop = scroll;
   if (focus) {
     const el = document.getElementById('q');
     el.focus();
@@ -622,6 +661,7 @@ const viewSave = () => {
   requestAnimationFrame(() => {
     pending = false;
     SC.save(state);
+    document.getElementById('info').innerHTML = renderInfo(state);
   });
 };
 grab.addEventListener('pointerdown', (e) => {

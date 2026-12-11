@@ -79,5 +79,8 @@ window.DATA = (() => {
     q('q16', '我是年老的女先知，常在圣殿里禁食祈求。见到婴孩耶稣，我就称谢神。', ['亚拿', '以利沙伯', '马利亚', '底波拉'], 0, '路加福音 2:36–38'),
   ];
 
-  return { CATS, people, samples, questions };
+  // 地球仪画面顶部的经文（和合本），放在边缘，不占中间区域
+  const verse = { text: '各人要照所得的恩赐彼此服事，作神百般恩赐的好管家。', ref: '彼得前书 4:10' };
+
+  return { CATS, people, samples, questions, verse };
 })();

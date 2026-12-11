@@ -61,8 +61,11 @@
   .pick { font-size: 30px; color: var(--muted); margin-top: -6px; }
   .globe { padding: 0; }
   .globe canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; }
-  .gtitle { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 52px; font-weight: 800; color: var(--gold); z-index: 2000; }
-  .gl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 30px; color: var(--ink); will-change: transform, opacity; transform-origin: center; }
+  .ghead { position: absolute; left: 0; right: 0; top: 30px; text-align: center; z-index: 2000; pointer-events: none; }
+  .gtitle { font-size: 48px; font-weight: 800; color: var(--gold); margin-bottom: 6px; }
+  .verse { font-size: 28px; color: #f6efe2b0; letter-spacing: .04em; }
+  .verse span { font-size: 22px; color: var(--muted); margin-left: 16px; }
+  .gl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 30px; color: var(--ink); will-change: transform, opacity; transform-origin: center; transition: opacity .3s; }
   .gl.svc { font-size: 30px; padding: 4px 16px; border-radius: 999px; background: #ffffff10; }
   /* 亮点服务：只加一个小圆点，主持人知道即可 */
   .gl.star::before { content: '●'; color: var(--gold); font-size: .45em; margin-right: .5em; vertical-align: .25em; }

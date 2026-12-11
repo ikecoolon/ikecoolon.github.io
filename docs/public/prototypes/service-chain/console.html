@@ -10,12 +10,14 @@
     --accent: #b4532a; --accent-soft: #fbe9df; --ok: #2f7a4b; --chip: #efe9dc;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); }
+  /* 固定分区：顶栏 / 环节标签 / 左侧现场预览 + 主持人信息 / 右侧操作区；整页不滚动，只有右侧操作区单独滚动 */
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; margin: 0; font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); }
 
-  header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 16px; background: var(--ink); color: #fff; }
+  header { flex: none; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 16px; background: var(--ink); color: #fff; }
   header h1 { font-size: 15px; margin: 0; }
   /* 环节标签：只切换控制台面板，不影响展示窗 */
-  .tabs { position: sticky; top: 46px; z-index: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 160px)); gap: 0; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .tabs { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 160px)); gap: 0; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
   .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; padding: 10px 12px; font-size: 15px; color: var(--muted); }
   .tabs button:hover { color: var(--ink); border-color: transparent; border-bottom-color: var(--line); }
   .tabs button.sel { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
@@ -27,9 +29,16 @@
   header button { background: transparent; color: #fff; border-color: #ffffff40; }
   header button.danger { color: #ffb4a8; border-color: #ffb4a880; }
 
-  main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(400px, 1fr); gap: 16px; padding: 16px; align-items: start; }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
-  .preview { position: sticky; top: 108px; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(400px, 1fr); gap: 16px; padding: 16px; }
+  .left { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .panel { overflow: auto; min-height: 0; }
+  .info { flex: 1; min-height: 0; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  .info .now { font-weight: 700; margin-bottom: 6px; }
+  .info .now span { font-weight: 400; color: var(--muted); margin-left: 8px; }
+  .info dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+  .info dt { color: var(--muted); }
+  .info dd { margin: 0; }
+  @media (max-width: 980px) { body { overflow: auto; height: auto; } main { grid-template-columns: 1fr; } }
   .preview .frame { aspect-ratio: 16 / 9; width: 100%; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 2px 12px #0002; }
   .preview iframe { width: 100%; height: 100%; border: 0; display: block; }
   .preview .frame { position: relative; }
@@ -107,7 +116,10 @@
 </header>
 <nav class="tabs" id="tabs"></nav>
 <main>
-  <div class="preview"><div class="frame"><iframe src="display.html" title="展示窗预览"></iframe><div class="grab" id="grab"></div></div></div>
+  <div class="left">
+    <div class="preview"><div class="frame"><iframe src="display.html" title="展示窗预览"></iframe><div class="grab" id="grab"></div></div></div>
+    <div class="info" id="info"></div>
+  </div>
   <div class="panel" id="panel"></div>
 </main>
 <script src="shared/data.js"></script>

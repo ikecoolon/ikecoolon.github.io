@@ -147,17 +147,17 @@ function animateDraw(s) {
 
 // ---------- 地球仪：服务一览与分配完毕共用 ----------
 const GL = { key: null, model: null, els: [], ctx: null, raf: 0, cur: null, s: null };
-const GLOBE_R = 400;
+const GLOBE_R = 420;
 const CX = 960;
-const CY = 570;
+const CY = 575;
 
 const globeKey = (s) => [s.screen.type, s.screen.seed || '', (s.chain || []).join(','), s.lookup ? s.lookup.url : ''].join('|');
 
 function buildGlobe(s) {
   const model = SC.globeModel(s);
-  const title = s.screen.type === 'services'
-    ? `${people.length} 人 · ${model.items.length} 项服务`
-    : `分配完毕 · ${s.chain.length} 人连成一个大环`;
+  // 观众画面不放统计数字；顶部只放经文，分配完毕再加一行标题
+  const v = DATA.verse;
+  const head = `${s.screen.type === 'done' ? '<div class="gtitle">分配完毕</div>' : ''}<div class="verse">${esc(v.text)}<span>${esc(v.ref)}</span></div>`;
   let qr = '';
   if (s.screen.type === 'done' && s.lookup && s.lookup.url && window.qrcode) {
     const q = qrcode(0, 'L');
@@ -166,7 +166,7 @@ function buildGlobe(s) {
     qr = `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}扫码查询</div>`;
   }
   stage.innerHTML = `<div class="screen globe"><canvas width="1920" height="1080"></canvas>
-    <div class="gtitle">${title}</div>
+    <div class="ghead">${head}</div>
     ${model.items.map((it) => `<div class="gl ${it.kind}${it.star ? ' star' : ''}">${esc(it.text)}</div>`).join('')}
     <div class="band" hidden></div>${qr}</div>`;
   GL.model = model;
@@ -251,24 +251,38 @@ function frame() {
     }
   }
 
+  // 先放前面的、被点亮的标签；会压住已放好标签的，和转到背面的，都收成小圆点
   const grow = 0.6 + 0.4 * c.zoom;
-  proj.forEach((p, i) => {
+  const order = proj.map((_, i) => i).sort((a, b) => (hot.has(b) - hot.has(a)) || proj[b].z - proj[a].z);
+  const boxes = [];
+  for (const i of order) {
+    const p = proj[i];
     const el = GL.els[i];
     const d = (p.z + 1) / 2;
     let scale = p.persp * (0.55 + 0.45 * d) * grow;
-    let op = 0.1 + 0.9 * d * d;
+    let op = 0.25 + 0.75 * d * d;
     const isHot = hot.has(i);
-    if (t.focus >= 0 && !isHot) op *= 0.18;
     if (isHot) {
       op = 1;
       const base = +el.dataset.base || 30;
       scale = Math.max(scale, (i === t.focus ? 64 : 48) / base);
+    } else if (t.focus >= 0) op *= 0.25;
+    const hw = (+el.dataset.w || 0) * scale * 0.5 + 8;
+    const hh = (+el.dataset.h || 0) * scale * 0.5 + 4;
+    let show = isHot || p.z > -0.2;
+    if (show && !isHot && boxes.some((b) => Math.abs(b.x - p.x) < b.hw + hw && Math.abs(b.y - p.y) < b.hh + hh)) show = false;
+    if (show) boxes.push({ x: p.x, y: p.y, hw, hh });
+    else {
+      ctx.fillStyle = `rgba(246,239,226,${(0.08 + 0.3 * d * (t.focus >= 0 ? 0.3 : 1)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2 + 2 * d, 0, Math.PI * 2);
+      ctx.fill();
     }
     el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
-    el.style.opacity = op.toFixed(3);
+    el.style.opacity = show ? op.toFixed(3) : '0';
     el.style.zIndex = isHot ? 1000 : Math.round(d * 100);
     el.classList.toggle('hot', isHot);
-  });
+  }
 }
 
 function render(s) {
@@ -280,7 +294,11 @@ function render(s) {
     if (key !== GL.key) {
       GL.key = key;
       buildGlobe(s);
-      GL.els.forEach((el) => (el.dataset.base = parseFloat(getComputedStyle(el).fontSize) || 30));
+      GL.els.forEach((el) => {
+        el.dataset.base = parseFloat(getComputedStyle(el).fontSize) || 30;
+        el.dataset.w = el.offsetWidth || 0; // 未缩放时的尺寸，用于避让
+        el.dataset.h = el.offsetHeight || 0;
+      });
     }
     updateBand(s);
     lastKey = '';
