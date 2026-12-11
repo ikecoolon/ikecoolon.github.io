@@ -1,7 +1,7 @@
 // 状态、跨窗口同步、接龙求解。控制台写状态，展示窗只读。
 window.SC = (() => {
-  const KEY = 'sc-state-v2';
-  const HKEY = 'sc-history-v2';
+  const KEY = 'sc-state-v3';
+  const HKEY = 'sc-history-v3';
   const { people, questions, samples, CATS } = window.DATA;
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel('service-chain') : null;
@@ -9,15 +9,13 @@ window.SC = (() => {
   const initialState = () => ({
     screen: { type: 'title' },
     demo: null, // { i, step }
-    matches: [], // { p:[id,id], score:[0,0], winner, q:{ id, step, scored } | null, asked }
-    qCursor: 0,
+    matches: [], // { p:[id,id], score:[0,0], winner, q:{ id, step, scored } | null, asked, skipped:[id] }
+    used: [], // 已揭晓答案、用掉的题
     drawSeq: 0,
     pkEnded: false,
-    cards: [], // { winner, giver, si, revealed }
+    cards: [], // { winner, giver, si, revealed, forfeit }
     turn: null, // { k, cat, page, order:[key] }
     chain: null, // [id...]，chain[i] 送给 chain[i+1]
-    revealed: {}, // giverId -> true
-    cursor: 0,
     lookup: null, // { url } 主持人填写的查询页网址
   });
 

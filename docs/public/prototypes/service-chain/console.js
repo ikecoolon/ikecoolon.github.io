@@ -32,6 +32,9 @@ const phaseOf = (s) => (s.chain ? 'chain' : s.pkEnded ? 'cards' : s.matches.leng
 const receiverOf = (s, giver) => s.chain[(s.chain.indexOf(giver) + 1) % s.chain.length];
 const cardOfGiver = (s, giver) => s.cards.find((c) => c.giver === giver);
 const cardsDone = (s) => s.turn && s.turn.k >= s.cards.length;
+// 题目顺序固定：取题库里第一道没用过、本场也没跳过的题；跳过的题下一场还能用
+const nextQuestion = (s, m) => questions.find((q) => !s.used.includes(q.id) && !(m && m.skipped.includes(q.id)));
+const bankLeft = (s) => questions.length - s.used.length;
 
 // ---------- 提交 ----------
 function act(fn, { record = true } = {}) {
@@ -79,9 +82,9 @@ const A = {
   tab: ({ id }) => ((ui.tab = id), (ui.confirm = null), render()),
 
   // 示例题
-  demoAsk: () =>
+  demoShow: ({ i }) =>
     act((s) => {
-      s.demo = s.demo ? { i: s.demo.i + 1, step: 'text' } : { i: 0, step: 'text' };
+      s.demo = { i: +i, step: 'text' };
       s.pkStarted = true;
       s.screen = { type: 'q', demo: true };
     }),
@@ -96,7 +99,9 @@ const A = {
         s.demo.step = to;
         s.screen = { type: 'q', demo: true };
       } else {
-        curMatch(s).q.step = to;
+        const m = curMatch(s);
+        m.q.step = to;
+        if (to === 'answer' && !s.used.includes(m.q.id)) s.used.push(m.q.id); // 揭晓答案才算用掉
         s.screen = { type: 'q' };
       }
     }),
@@ -106,7 +111,7 @@ const A = {
     act((s) => {
       s.demo = null;
       s.pkStarted = true;
-      s.matches.push({ p: [null, null], score: [0, 0], winner: null, q: null, asked: 0 });
+      s.matches.push({ p: [null, null], score: [0, 0], winner: null, q: null, asked: 0, skipped: [] });
       s.drawSlots = [];
       s.screen = { type: 'players' };
     }),
@@ -147,11 +152,27 @@ const A = {
   ask: () =>
     act((s) => {
       const m = activeMatch(s);
-      if (s.qCursor >= questions.length) return false;
-      m.q = { id: questions[s.qCursor].id, step: 'text', scored: false };
-      s.qCursor++;
+      const q = nextQuestion(s, m);
+      if (!q) return false;
+      m.q = { id: q.id, step: 'text', scored: false };
       m.asked++;
       s.screen = { type: 'q' };
+    }),
+  // 揭晓前跳过：不算用掉，本场不再出，下一场按原顺序还会出现
+  skipQ: () =>
+    act((s) => {
+      const m = activeMatch(s);
+      m.skipped.push(m.q.id);
+      m.q = null;
+      m.asked--;
+      s.screen = { type: 'players' };
+    }),
+  setScore: ({ k, v }) =>
+    act((s) => {
+      const n = Math.max(0, Math.floor(+v));
+      const m = activeMatch(s);
+      if (!m || !Number.isFinite(n) || m.score[+k] === n) return false;
+      m.score[+k] = n;
     }),
   // 只累加分数；几分算赢由主持人临场决定，用"判 X 获胜"结束本场
   score: ({ k }) =>
@@ -203,6 +224,11 @@ const A = {
       s.screen = { type: 'picked', k: s.turn.k };
     }),
   nextTurn: () => act((s) => startTurn(s, s.turn.k + 1)),
+  forfeit: () =>
+    act((s) => {
+      s.cards[s.turn.k].forfeit = true;
+      startTurn(s, s.turn.k + 1);
+    }),
 
   // 接龙
   askGenerate: () => ((ui.confirm = 'generate'), render()),
@@ -216,26 +242,13 @@ const A = {
     }
     act((s) => {
       s.chain = chain;
-      s.cursor = 0;
-      s.revealed = Object.fromEntries(s.cards.filter((c) => c.giver).map((c) => [c.giver, true]));
-      s.screen = { type: 'progress' };
+      s.screen = { type: 'ready' };
     });
     ui.tab = 'chain';
     history = []; // 单向门：不能撤销回生成之前
     SC.save(state, history);
     render();
   },
-  next: () =>
-    act((s) => {
-      let i = s.cursor;
-      while (i < s.chain.length && s.revealed[s.chain[i]]) i++;
-      if (i >= s.chain.length) return false;
-      s.revealed[s.chain[i]] = true;
-      s.cursor = i + 1;
-      s.screen = { type: 'link', giver: s.chain[i] };
-    }),
-  progress: () => act((s) => void (s.screen = { type: 'progress' })),
-  project: ({ id }) => act((s) => void (s.screen = { type: 'link', giver: id })),
   done: () =>
     act((s) => {
       s.screen = { type: 'done' };
@@ -259,13 +272,7 @@ const A = {
     if (!it) return;
     ui.query = '';
     ui.sel = 0;
-    if (isGlobe(state))
-      act((s) => {
-        s.globe = s.globe || SC.freshGlobe();
-        s.globe.focus = it.key;
-        s.globe.zoom = Math.max(s.globe.zoom, SC.GLOBE_FOCUS_ZOOM);
-      }, { record: false });
-    else A.project({ id: it.key });
+    A.focusKey({ key: it.key });
   },
   async download() {
     const html = await SC.buildLookupHtml(SC.lookupPayload(state));
@@ -292,7 +299,7 @@ function startTurn(s, k) {
     s.screen = { type: 'locks' };
     return;
   }
-  const done = s.cards.slice(0, k).map((c) => ({ giver: c.giver, winner: c.winner }));
+  const done = s.cards.slice(0, k).filter((c) => c.giver).map((c) => ({ giver: c.giver, winner: c.winner }));
   s.turn = { k, cat: null, page: 0, order: SC.shuffle(SC.availableFor(s.cards[k].winner, done)) };
   s.screen = { type: 'wall' };
 }
@@ -323,11 +330,11 @@ const STEP_LABEL = { text: '已出题，待显示选项', options: '已显示选
 // 场次行放在 PK 面板最上面
 function matchRow(s) {
   const done = s.matches.filter((m) => m.winner != null).length;
-  const left = questions.length - s.qCursor;
+  const left = bankLeft(s);
   const next = done + 1;
   const label = next > DEFAULT_MATCHES ? `再加一场（第 ${next} 场）` : `开始第 ${next} 场 PK`;
   return `<div class="block"><h3>场次 · 默认 ${DEFAULT_MATCHES} 场 · 已完成 ${done} 场 · 题库剩 ${left} 题<span style="float:right;font-weight:400">键盘 → 下一步　← 撤销</span></h3>
-    <div class="slots c2">${B(label, 'newMatch', { on: !s.pkEnded && !activeMatch(s) && left >= 4, kind: !s.pkEnded && !activeMatch(s) && done < DEFAULT_MATCHES ? 'primary' : '' })}
+    <div class="slots c2">${B(label, 'newMatch', { on: !s.pkEnded && !activeMatch(s) && left > 0, kind: !s.pkEnded && !activeMatch(s) && done < DEFAULT_MATCHES ? 'primary' : '' })}
     ${B('结束 PK，去用指定卡', 'endPK', { on: !s.pkEnded && !activeMatch(s), kind: !s.pkEnded && done >= DEFAULT_MATCHES && !activeMatch(s) ? 'primary' : '' })}</div></div>`;
 }
 
@@ -342,28 +349,25 @@ function demoBlock(s) {
   const d = s.demo;
   const free = !s.pkEnded && !activeMatch(s);
   const step = d ? d.step : null;
-  const hasNext = free && (!d || (d.step === 'answer' && d.i + 1 < samples.length));
   const st = d ? `示例 ${d.i + 1} / ${samples.length} · ${STEP_LABEL[step]}` : `${samples.length} 道，不计分`;
   return `<div class="block"><h3>规则演示 · ${st}</h3>
-    <div class="slots c4">${B(d ? '下一道示例' : '出示例题', 'demoAsk', { on: hasNext, kind: 'primary' })}
-      ${B('显示选项', 'step', { on: free && step === 'text', data: { to: 'options', target: 'demo' } })}
+    <div class="slots c3">${samples.map((_, i) => B(`示例 ${i + 1}`, 'demoShow', { on: free, kind: d && d.i === i ? 'on' : '', data: { i } })).join('')}</div>
+    <div class="slots c3">${B('显示选项', 'step', { on: free && step === 'text', data: { to: 'options', target: 'demo' } })}
       ${B('揭晓答案', 'step', { on: free && step === 'options', data: { to: 'answer', target: 'demo' } })}
       ${B('结束示例', 'demoEnd', { on: !!d })}</div></div>`;
 }
 
-const EMPTY_MATCH = { p: [null, null], score: [0, 0], winner: null, q: null, asked: 0 };
+const EMPTY_MATCH = { p: [null, null], score: [0, 0], winner: null, q: null, asked: 0, skipped: [] };
 
 function renderPK(s) {
   const m = activeMatch(s) || curMatch(s) || EMPTY_MATCH;
   const live = !!activeMatch(s);
   const ready = live && !m.p.includes(null);
   const step = live && m.q ? m.q.step : null;
-  const left = questions.length - s.qCursor;
-
   const slot = (k) => {
     const id = m.p[k];
     return `<div class="slot ${id ? 'filled' : ''}"><div class="nm">${id ? esc(name(id)) : '<span class="muted">待定</span>'}</div>
-      <div class="pts">${m.score[k]}</div>
+      <input class="pts" type="number" min="0" step="1" data-k="${k}" value="${m.score[k]}" ${live && id ? '' : 'disabled'} title="直接改分">
       <div class="sub">${B(id ? '换人' : '随机', 'reroll', { on: live && !m.q, data: { k } })}${B('清空', 'clearSlot', { on: live && !m.q && !!id, data: { k } })}</div></div>`;
   };
   const status = !s.matches.length
@@ -373,7 +377,7 @@ function renderPK(s) {
       : `第 ${s.matches.length} 场 · 进行中`;
   const qStatus = live && m.q ? `第 ${m.asked} 题 · ${m.q.id} · ${m.q.scored ? '已判分' : STEP_LABEL[step]}` : ready ? '选手就位后出题' : live ? '先确定两位选手' : '—';
 
-  const canAsk = ready && (!m.q || m.q.scored) && left > 0;
+  const canAsk = ready && (!m.q || m.q.scored) && !!nextQuestion(s, m);
   const nameBtns = people.filter((x) => !x.host).map((x) => {
     const ok = live && !m.q && m.p.includes(null) && canPlay(s, x.id) && !m.p.includes(x.id);
     return `<button class="${played(s).has(x.id) ? 'played' : ''}" data-act="pick" data-id="${x.id}" ${ok ? '' : 'disabled'}>${esc(x.name)}</button>`;
@@ -383,9 +387,10 @@ function renderPK(s) {
       <div class="players">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>
       <div class="slots c2" style="margin-top:8px">${B('随机两人', 'randomBoth', { on: live && !m.q })}<span></span></div></div>
     <div class="block"><h3>出题 · ${qStatus}</h3>
-      <div class="slots c3">${B(m.q ? '下一题' : '出题', 'ask', { on: canAsk, kind: 'primary' })}
+      <div class="slots c4">${B(m.asked ? '下一题' : '出题', 'ask', { on: canAsk, kind: 'primary' })}
         ${B('显示选项', 'step', { on: step === 'text', data: { to: 'options', target: 'match' } })}
-        ${B('揭晓答案', 'step', { on: step === 'options', data: { to: 'answer', target: 'match' } })}</div>
+        ${B('揭晓答案', 'step', { on: step === 'options', data: { to: 'answer', target: 'match' } })}
+        ${B('跳过此题', 'skipQ', { on: step === 'text' || step === 'options' })}</div>
       <div class="slots c3">${[0, 1].map((k) => B('+1 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`), 'score', { on: step === 'answer' && !m.q.scored, kind: 'primary', data: { k } })).join('')}
         ${B('本题无人得分', 'score', { on: step === 'answer' && !m.q.scored, data: { k: -1 } })}</div>
       <div class="slots c2">${[0, 1].map((k) => B('判 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`) + ' 获胜', 'manualWin', { on: ready, kind: ready ? 'primary' : '', data: { k } })).join('')}</div></div>
@@ -398,8 +403,8 @@ function renderCards(s) {
   const card = allDone ? null : s.cards[t.k];
   const status = s.cards.length
     ? s.cards.map((c, i) => {
-        const st = c.giver ? (c.revealed ? `${esc(name(c.giver))} → ${esc(name(c.winner))}` : `${esc(name(c.winner))} · 送出者未揭晓`) : `${esc(name(c.winner))}`;
-        return `<div class="${i === t.k ? 'now' : c.giver ? '' : 'muted'}">第 ${i + 1} 张　${st}</div>`;
+        const st = c.forfeit ? `${esc(name(c.winner))} · 已放弃` : c.giver ? (c.revealed ? `${esc(name(c.giver))} → ${esc(name(c.winner))}` : `？ → ${esc(name(c.winner))} · 送出者未揭晓`) : `${esc(name(c.winner))}`;
+        return `<div class="${i === t.k ? 'now' : c.giver || c.forfeit ? '' : 'muted'}">第 ${i + 1} 张　${st}</div>`;
       }).join('')
     : '<div class="muted">本次没有指定卡</div>';
 
@@ -429,17 +434,10 @@ function renderCards(s) {
       <div class="slots c3">${B('上一页', 'page', { on: choosing && t.page > 0, data: { d: -1 } })}${B(`${t.page + 1} / ${pages} 页`, 'noop', { on: false })}${B('下一页', 'page', { on: choosing && t.page + 1 < pages, data: { d: 1 } })}</div>
       <div class="slots c2">${B('返回类别墙', 'wall', { on: choosing && !!t.cat })}<span></span></div></div>
     <div class="block"><h3>指定结果</h3><div class="picked">${picked}</div>
-      <div class="slots c2">${B('揭晓送出者', 'revealGiver', { on: !!(card && card.giver && !card.revealed), kind: 'primary' })}
-        ${B(t.k + 1 < s.cards.length ? '下一位胜者' : '查看接龙初始状态', 'nextTurn', { on: !!(card && card.revealed), kind: 'primary' })}</div></div>
+      <div class="slots c3">${B('揭晓送出者', 'revealGiver', { on: !!(card && card.giver && !card.revealed) })}
+        ${B(t.k + 1 < s.cards.length ? '下一位胜者' : '查看接龙初始状态', 'nextTurn', { on: !!(card && card.giver), kind: 'primary' })}
+        ${B('放弃此卡', 'forfeit', { on: !!choosing })}</div></div>
     <div class="block"><h3>生成接龙</h3>${gen}${ui.msg ? `<div class="muted">${esc(ui.msg)}</div>` : ''}</div>`;
-}
-
-function linkLine(s, giver, project) {
-  const card = cardOfGiver(s, giver);
-  const svcs = byId[giver].services;
-  const svc = card ? esc(svcs[card.si].text) : svcs.map((x) => esc(x.text)).join(' / ');
-  return `<div class="link"><div class="body"><div class="who">${esc(name(giver))} → ${esc(name(receiverOf(s, giver)))}</div>
-    <div class="muted">${svc}</div></div>${project ? B('投到大屏', 'project', { data: { id: giver } }) : ''}</div>`;
 }
 
 // 服务一览里只能搜服务（球上没有名字）；接龙里搜名字或服务
@@ -450,7 +448,7 @@ function suggestions(s, q) {
     if (s.screen.type !== 'services') return [];
     list = people.flatMap((p) => p.services.map((x, si) => ({ key: SC.svcKey(p.id, si), label: (x.star ? '★ ' : '') + x.text, r: SC.rankMatch(q, [], x.text) })));
   } else {
-    if (!s.chain) return [];
+    if (!s.chain || s.screen.type !== 'done') return [];
     list = s.chain.map((g) => {
       const r = receiverOf(s, g);
       const text = SC.linkText(s, g);
@@ -486,25 +484,20 @@ function searchBlock(s, title, placeholder, on) {
 }
 
 function renderChain(s) {
-  const n = s.chain.length;
-  const revealed = Object.keys(s.revealed).length;
-  const cur = s.screen.type === 'link' ? s.screen.giver : null;
   const t = s.screen.type;
-  return `<div class="block"><h3>揭晓 · 已揭晓 ${revealed} / ${n}（含指定卡）</h3>
-      <div class="slots c3">${B('下一位', 'next', { on: revealed < n, kind: 'primary' })}${B('显示进度', 'progress', { kind: t === 'progress' ? 'on' : '' })}${B('分配完毕', 'done', { kind: t === 'done' ? 'on' : '' })}</div>
-      <div class="current">${cur ? linkLine(s, cur, false) : '<span class="muted">大屏当前没有显示某一环</span>'}</div></div>
-    ${globeBlock(s, t === 'done')}
-    <div class="block"><h3>查询页 · 生成后下载一次并上传</h3>
+  return `<div class="block"><h3>查询页 · 生成后下载一次并上传</h3>
       <div class="slots c2">${B('下载查询页', 'download', { kind: ui.builtAt ? '' : 'primary' })}${B('预览查询页', 'previewLookup')}</div>
       <div class="line" style="flex-wrap:nowrap"><input type="url" id="lookupUrl" placeholder="上传后的查询页网址" value="${esc(s.lookup ? s.lookup.url : '')}">${B('保存', 'saveUrl')}</div>
       <div class="muted" style="margin-top:4px">${s.lookup ? '分配完毕页会显示这个网址的二维码' : '填好网址后，分配完毕页才会显示二维码'}</div></div>
-    ${searchBlock(s, t === 'done' ? '搜索 · 在地球仪上聚焦' : '搜索 · 投到大屏', '名字或服务，例如：火锅、何乐', true)}`;
+    <div class="block"><h3>全部揭晓 · 在左侧预览上滚轮缩放、拖动旋转</h3>
+      <div class="slots c2">${B('分配完毕', 'done', { kind: t === 'done' ? 'on' : 'primary' })}${B('复位', 'gReset', { on: t === 'done' })}</div></div>
+    ${searchBlock(s, '搜索 · 在地球仪上聚焦', '名字或服务，例如：火锅、何乐', t === 'done')}`;
 }
 
 // 预览下方的主持人信息：大屏正在显示什么，以及只给主持人看的数字和细节
 const SCREEN_NAME = {
   title: '标题', services: '服务一览', q: '题目', players: '选手亮相', win: 'PK 胜者', wall: '指定卡 · 类别墙', list: '指定卡 · 服务列表',
-  picked: '指定卡 · 指定结果', locks: '接龙初始状态', progress: '揭晓进度', link: '一环', done: '分配完毕',
+  picked: '指定卡 · 指定结果', locks: '接龙初始状态', ready: '接龙已生成', done: '分配完毕',
 };
 function renderInfo(s) {
   const t = s.screen.type;
@@ -527,18 +520,21 @@ function renderInfo(s) {
     sub = `第 ${s.matches.length} 场`;
     add('比分', `${esc(name(m.p[0]))} ${m.score[0]} : ${m.score[1]} ${esc(name(m.p[1]))}`);
     if (m.q && t === 'q') add('题目', `第 ${m.asked} 题 · ${m.q.id} · ${m.q.scored ? '已判分' : STEP_LABEL[m.q.step]}`);
-    add('题库', `剩 ${questions.length - s.qCursor} 题`);
+    add('题库', `剩 ${bankLeft(s)} 题${m.skipped && m.skipped.length ? ` · 本场跳过 ${m.skipped.length} 题` : ''}`);
   } else if ((t === 'wall' || t === 'list' || t === 'picked') && s.turn && s.cards[s.turn.k]) {
     const c = s.cards[s.turn.k];
     sub = `第 ${s.turn.k + 1} / ${s.cards.length} 张`;
     add('胜者', esc(name(c.winner)));
     add('可选', `${s.turn.order.length} 项`);
     if (c.giver) add('送出者', c.revealed ? esc(name(c.giver)) : '<span class="muted">未揭晓</span>');
-  } else if (s.chain && (t === 'progress' || t === 'link' || t === 'done' || t === 'locks')) {
-    add('揭晓', `${Object.keys(s.revealed).length} / ${s.chain.length}`);
-    const g = t === 'link' ? s.screen.giver : t === 'done' && focus && s.chain.includes(focus) ? focus : null;
-    if (g) add(t === 'link' ? '这一环' : '聚焦', `${esc(name(g))} → ${esc(name(receiverOf(s, g)))} <span class="muted">· ${esc(SC.linkText(s, g))}</span>`);
-    if (t === 'done') add('查询页', s.lookup ? '已填网址，大屏显示二维码' : '<span class="muted">未填网址，大屏不显示二维码</span>');
+  } else if (t === 'locks') {
+    const ls = s.cards.filter((c) => c.giver);
+    add('初始状态', `${ls.length} 环 · 送出者未揭晓 ${ls.filter((c) => !c.revealed).length} 环`);
+  } else if (s.chain && (t === 'ready' || t === 'done')) {
+    add('规模', `${s.chain.length} 人 · ${s.chain.length} 环`);
+    add('查询页', s.lookup ? '已填网址，分配完毕页显示二维码' : '<span class="muted">未填网址，分配完毕页不显示二维码</span>');
+    const g = t === 'done' && focus && s.chain.includes(focus) ? focus : null;
+    if (g) add('聚焦', `${esc(name(g))} → ${esc(name(receiverOf(s, g)))} <span class="muted">· ${esc(SC.linkText(s, g))}</span>`);
   }
   return `<div class="now">大屏正在显示：${SCREEN_NAME[t] || t}${sub ? `<span>${sub}</span>` : ''}</div>${rows.length ? `<dl>${rows.join('')}</dl>` : ''}`;
 }
@@ -584,17 +580,17 @@ function forwardStep(s) {
   const m = activeMatch(s);
   if (m) {
     if (m.p.includes(null)) return null;
-    if (!m.q || m.q.scored) return questions.length - s.qCursor > 0 ? () => A.ask() : null;
+    if (!m.q || m.q.scored) return nextQuestion(s, m) ? () => A.ask() : null;
     if (m.q.step === 'text') return () => A.step({ to: 'options', target: 'match' });
     if (m.q.step === 'options') return () => A.step({ to: 'answer', target: 'match' });
     return null; // 揭晓后需要先判分
   }
   if (s.pkEnded) return null;
   const d = s.demo;
-  if (!d) return () => A.demoAsk();
+  if (!d) return () => A.demoShow({ i: 0 });
   if (d.step === 'text') return () => A.step({ to: 'options', target: 'demo' });
   if (d.step === 'options') return () => A.step({ to: 'answer', target: 'demo' });
-  return d.i + 1 < samples.length ? () => A.demoAsk() : null;
+  return d.i + 1 < samples.length ? () => A.demoShow({ i: d.i + 1 }) : null;
 }
 
 document.addEventListener('keydown', (e) => {
@@ -608,6 +604,11 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     A.undo();
   }
+});
+
+// 直接改分：输入框失焦或回车时生效
+document.addEventListener('change', (e) => {
+  if (e.target.classList && e.target.classList.contains('pts')) A.setScore({ k: e.target.dataset.k, v: e.target.value });
 });
 
 document.addEventListener('input', (e) => {

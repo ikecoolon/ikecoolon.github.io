@@ -96,31 +96,10 @@ const V = {
   locks(s) {
     const ls = s.cards.filter((c) => c.giver);
     return `<div class="screen"><div class="label">接龙初始状态</div>
-      <div class="locks">${ls.map((c) => `<div class="lock"><b>${esc(name(c.giver))} → ${esc(name(c.winner))}</b><span>${esc(byId[c.giver].services[c.si].text)}</span></div>`).join('') || '<div class="h2 muted">本次没有指定卡</div>'}</div></div>`;
+      <div class="locks">${ls.map((c) => `<div class="lock"><b>${c.revealed ? esc(name(c.giver)) : '？'} → ${esc(name(c.winner))}</b><span>${esc(byId[c.giver].services[c.si].text)}</span></div>`).join('') || '<div class="h2 muted">本次没有指定卡</div>'}</div></div>`;
   },
 
-  progress(s) {
-    const n = s.chain.length;
-    const r = Object.keys(s.revealed).length;
-    return `<div class="screen center"><div class="label">接龙已生成</div><div class="big">${r} / ${n}</div><div class="h2 muted">已揭晓</div></div>`;
-  },
-
-  link(s) {
-    const g = s.screen.giver;
-    const r = receiverOf(s, g);
-    const line = svcLine(s, g);
-    const chosen = line.find((x) => x.chosen);
-    // 指定卡的环只显示被指定的那一项；其余环两项都是候选，由接收者活动后二选一
-    const gift = chosen
-      ? `<div class="pill">${esc(chosen.text)}</div>`
-      : `<div class="pills"><div class="pill sm">${esc(line[0].text)}</div><span class="or">或</span><div class="pill sm">${esc(line[1].text)}</div></div><div class="pick">二选一</div>`;
-    return `<div class="screen center"><div class="label">第 ${s.chain.indexOf(g) + 1} 环</div>
-      <div class="flow">
-        <div class="who"><span class="role">送出</span>${esc(name(g))}</div>
-        <div class="down">▼</div>${gift}<div class="down">▼</div>
-        <div class="who"><span class="role">收到</span>${esc(name(r))}</div>
-      </div></div>`;
-  },
+  ready: () => `<div class="screen center"><div class="big">接龙已生成</div></div>`,
 
 };
 
