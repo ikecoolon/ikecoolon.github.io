@@ -1,13 +1,12 @@
 // 状态、跨窗口同步、接龙求解。控制台写状态，展示窗只读。
 window.SC = (() => {
-  const KEY = 'sc-state-v1';
-  const HKEY = 'sc-history-v1';
+  const KEY = 'sc-state-v2';
+  const HKEY = 'sc-history-v2';
   const { people, questions, samples, CATS } = window.DATA;
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
   const channel = 'BroadcastChannel' in window ? new BroadcastChannel('service-chain') : null;
 
   const initialState = () => ({
-    absent: {},
     screen: { type: 'title' },
     demo: null, // { i, step }
     matches: [], // { p:[id,id], score:[0,0], target, winner, q:{ id, step, scored } | null, asked }
@@ -19,8 +18,7 @@ window.SC = (() => {
     chain: null, // [id...]，chain[i] 送给 chain[i+1]
     revealed: {}, // giverId -> true
     cursor: 0,
-    choices: {}, // giverId -> 服务序号
-    lookup: null, // { url, len, at }
+    lookup: null, // { url } 主持人填写的查询页网址
   });
 
   // ---------- 持久化与同步 ----------
@@ -180,7 +178,7 @@ window.SC = (() => {
       v: 1,
       r: s.chain.map((id) => {
         const p = byId[id];
-        const chosen = id in cardOf ? cardOf[id] : id in s.choices ? s.choices[id] : -1;
+        const chosen = id in cardOf ? cardOf[id] : -1;
         return [p.name, p.services[0].text, p.services[1].text, chosen];
       }),
     };

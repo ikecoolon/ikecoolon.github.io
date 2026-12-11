@@ -21,7 +21,7 @@ const cardOfGiver = (s, g) => s.cards.find((c) => c.giver === g);
 
 function svcLine(s, giver) {
   const card = cardOfGiver(s, giver);
-  const chosen = card ? card.si : s.choices[giver];
+  const chosen = card ? card.si : null;
   return byId[giver].services.map((x, i) => ({ text: x.text, chosen: chosen === i, dim: chosen != null && chosen !== i }));
 }
 
@@ -86,9 +86,13 @@ const V = {
 
   picked(s) {
     const c = s.cards[s.screen.k];
-    return `<div class="screen center"><div class="h1">${esc(name(c.winner))} 使用指定卡，拿走了</div>
-      <div class="svc">『${esc(byId[c.giver].services[c.si].text)}』</div>
-      <div class="giver">送出者：${c.revealed ? `<b class="flip" style="color:var(--gold)">${esc(name(c.giver))}</b>` : '<span class="muted">？</span>'}</div></div>`;
+    const giver = c.revealed ? `<span class="flip" style="color:var(--gold)">${esc(name(c.giver))}</span>` : '<span class="muted">？</span>';
+    return `<div class="screen center"><div class="label">第 ${s.screen.k + 1} 张指定卡</div>
+      <div class="flow">
+        <div class="who"><span class="role">送出</span>${giver}</div>
+        <div class="down">▼</div><div class="pill">${esc(byId[c.giver].services[c.si].text)}</div><div class="down">▼</div>
+        <div class="who"><span class="role">收到</span>${esc(name(c.winner))}</div>
+      </div></div>`;
   },
 
   locks(s) {
@@ -106,10 +110,18 @@ const V = {
   link(s) {
     const g = s.screen.giver;
     const r = receiverOf(s, g);
-    const idx = s.chain.indexOf(g) + 1;
-    return `<div class="screen center"><div class="label">${s.screen.search ? '采访' : `第 ${idx} 环`}</div>
-      <div class="pair" style="margin-top:40px"><span>${esc(name(g))}</span><span class="arrow">→</span><span>${esc(name(r))}</span></div>
-      <div class="two">${svcLine(s, g).map((x) => `<div class="${x.chosen ? 'chosen' : x.dim ? 'dim' : ''}">${x.chosen ? '✔ ' : ''}${esc(x.text)}</div>`).join('')}</div></div>`;
+    const line = svcLine(s, g);
+    const chosen = line.find((x) => x.chosen);
+    // 指定卡的环只显示被指定的那一项；其余环两项都是候选，由接收者活动后二选一
+    const gift = chosen
+      ? `<div class="pill">${esc(chosen.text)}</div>`
+      : `<div class="pills"><div class="pill sm">${esc(line[0].text)}</div><span class="or">或</span><div class="pill sm">${esc(line[1].text)}</div></div><div class="pick">二选一</div>`;
+    return `<div class="screen center"><div class="label">第 ${s.chain.indexOf(g) + 1} 环</div>
+      <div class="flow">
+        <div class="who"><span class="role">送出</span>${esc(name(g))}</div>
+        <div class="down">▼</div>${gift}<div class="down">▼</div>
+        <div class="who"><span class="role">收到</span>${esc(name(r))}</div>
+      </div></div>`;
   },
 
   done(s) {

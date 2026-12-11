@@ -50,12 +50,15 @@
   .locks { margin-top: 50px; display: grid; gap: 26px; }
   .lock { font-size: 52px; background: var(--bg2); border-radius: 20px; padding: 26px 40px; display: flex; justify-content: space-between; gap: 40px; }
   .lock span { color: var(--gold); font-size: 40px; }
-  .pair { display: flex; align-items: center; justify-content: center; gap: 60px; font-size: 110px; font-weight: 800; }
-  .pair .arrow { color: var(--red); }
-  .two { display: flex; gap: 40px; justify-content: center; margin-top: 60px; }
-  .two div { font-size: 52px; background: var(--bg2); border-radius: 20px; padding: 30px 46px; border: 3px solid transparent; }
-  .two .chosen { border-color: var(--gold); }
-  .two .dim { opacity: .35; }
+  .flow { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 30px; }
+  .who { font-size: 110px; font-weight: 800; line-height: 1.1; position: relative; }
+  .who .role { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 28px; font-size: 32px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+  .down { font-size: 40px; color: var(--red); line-height: 1; }
+  .pill { font-size: 64px; font-weight: 700; color: #1b1b1b; background: var(--gold); border-radius: 22px; padding: 22px 52px; }
+  .pills { display: flex; align-items: center; gap: 28px; }
+  .pill.sm { font-size: 48px; padding: 18px 36px; }
+  .or { font-size: 40px; color: var(--muted); }
+  .pick { font-size: 30px; color: var(--muted); margin-top: -6px; }
   .ring { position: absolute; inset: 0; }
   .node { position: absolute; transform: translate(-50%, -50%); font-size: 30px; padding: 6px 16px; border-radius: 999px; background: #ffffff10; color: var(--muted); white-space: nowrap; transition: all .4s ease; }
   .node.giver, .node.recv { background: var(--gold); color: #1b1b1b; font-weight: 700; font-size: 36px; }
