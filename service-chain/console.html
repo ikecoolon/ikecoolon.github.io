@@ -14,17 +14,22 @@
 
   header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 16px; background: var(--ink); color: #fff; }
   header h1 { font-size: 15px; margin: 0; }
-  .steps { display: flex; gap: 2px; }
-  .steps span { padding: 3px 12px; border-radius: 999px; font-size: 13px; color: #ffffff80; }
-  .steps span.done { color: #ffffffc0; }
-  .steps span.now { background: var(--accent); color: #fff; font-weight: 600; }
+  /* 环节标签：只切换控制台面板，不影响展示窗 */
+  .tabs { position: sticky; top: 46px; z-index: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 160px)); gap: 0; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; padding: 10px 12px; font-size: 15px; color: var(--muted); }
+  .tabs button:hover { color: var(--ink); border-color: transparent; border-bottom-color: var(--line); }
+  .tabs button.sel { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+  .tabs .mk { display: inline-block; width: 1.2em; }
+  .tabs .live { color: var(--accent); }
+  .tabs .ok { color: var(--ok); }
+  .gate { background: var(--chip); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
   .tools { margin-left: auto; display: flex; gap: 6px; align-items: center; }
   header button { background: transparent; color: #fff; border-color: #ffffff40; }
   header button.danger { color: #ffb4a8; border-color: #ffb4a880; }
 
   main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(400px, 1fr); gap: 16px; padding: 16px; align-items: start; }
   @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
-  .preview { position: sticky; top: 64px; }
+  .preview { position: sticky; top: 108px; }
   .preview .frame { aspect-ratio: 16 / 9; width: 100%; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 2px 12px #0002; }
   .preview iframe { width: 100%; height: 100%; border: 0; display: block; }
 
@@ -89,9 +94,9 @@
 <body>
 <header>
   <h1>跨年服务接龙</h1>
-  <nav class="steps" id="steps"></nav>
   <div class="tools" id="tools"></div>
 </header>
+<nav class="tabs" id="tabs"></nav>
 <main>
   <div class="preview"><div class="frame"><iframe src="display.html" title="展示窗预览"></iframe></div></div>
   <div class="panel" id="panel"></div>

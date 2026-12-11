@@ -10,7 +10,7 @@ const PHASES = [
 
 let state = SC.load();
 let history = SC.loadHistory();
-const ui = { confirm: null, query: '', builtAt: null, msg: '' };
+const ui = { confirm: null, query: '', builtAt: null, msg: '', tab: null };
 
 // ---------- 派生 ----------
 const curMatch = (s) => s.matches[s.matches.length - 1] || null;
@@ -36,6 +36,7 @@ function act(fn, { record = true } = {}) {
   const s = JSON.parse(before);
   if (fn(s) === false) return;
   if (record) history.push(before);
+  if (phaseOf(s) !== phaseOf(state)) ui.tab = phaseOf(s); // 推进到新环节时自动切过去，其余时候不跳
   ui.confirm = null;
   ui.msg = '';
   state = s;
@@ -48,7 +49,9 @@ const A = {
   openDisplay: () => window.open('display.html', 'sc-display', 'width=1280,height=760'),
   undo() {
     if (!history.length) return;
+    const prev = phaseOf(state);
     state = JSON.parse(history.pop());
+    if (phaseOf(state) !== prev) ui.tab = phaseOf(state);
     ui.confirm = null;
     SC.save(state, history);
     render();
@@ -60,10 +63,13 @@ const A = {
     state = SC.initialState();
     ui.confirm = null;
     ui.builtAt = null;
+    ui.tab = 'intro';
     SC.save(state, history);
     render();
   },
   title: () => act((s) => void (s.screen = { type: 'title' })),
+  services: () => act((s) => void (s.screen = { type: 'services', seed: Math.floor(Math.random() * 1e9) })),
+  tab: ({ id }) => ((ui.tab = id), (ui.confirm = null), render()),
 
   // 示例题
   demoAsk: () =>
@@ -220,6 +226,7 @@ const A = {
       s.revealed = Object.fromEntries(s.cards.filter((c) => c.giver).map((c) => [c.giver, true]));
       s.screen = { type: 'progress' };
     });
+    ui.tab = 'chain';
     history = []; // 单向门：不能撤销回生成之前
     SC.save(state, history);
     render();
@@ -271,10 +278,15 @@ function startTurn(s, k) {
 const B = (label, act, { on = true, kind = '', data = {} } = {}) =>
   `<button class="${kind}" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${on ? '' : 'disabled'}>${label}</button>`;
 
-function renderSteps() {
+function renderTabs() {
   const now = PHASES.findIndex(([id]) => id === phaseOf(state));
-  return PHASES.map(([, label], i) => `<span class="${i === now ? 'now' : i < now ? 'done' : ''}">${label}</span>`).join('');
+  return PHASES.map(([id, label], i) => {
+    const mk = i < now ? '<span class="mk ok">✓</span>' : i === now ? '<span class="mk live">●</span>' : '<span class="mk"></span>';
+    return `<button class="${id === ui.tab ? 'sel' : ''}" data-act="tab" data-id="${id}">${mk}${label}</button>`;
+  }).join('');
 }
+
+const gate = (text, btn = '') => `<div class="gate">${text}${btn ? `<div class="slots c2" style="margin-top:8px">${btn}<span></span></div>` : ''}</div>`;
 
 function renderTools() {
   if (ui.confirm === 'reset')
@@ -297,24 +309,27 @@ function matchRow(s) {
   const next = done + 1;
   const label = next > DEFAULT_MATCHES ? `再加一场（第 ${next} 场）` : `开始第 ${next} 场 PK`;
   return `<div class="block"><h3>场次 · 默认 ${DEFAULT_MATCHES} 场 · 已完成 ${done} 场 · 题库剩 ${left} 题</h3>
-    <div class="slots c2">${B(label, 'newMatch', { on: !activeMatch(s) && left >= 4, kind: !activeMatch(s) && done < DEFAULT_MATCHES ? 'primary' : '' })}
-    ${B('结束 PK，去用指定卡', 'endPK', { on: !activeMatch(s), kind: done >= DEFAULT_MATCHES && !activeMatch(s) ? 'primary' : '' })}</div></div>`;
+    <div class="slots c2">${B(label, 'newMatch', { on: !s.pkEnded && !activeMatch(s) && left >= 4, kind: !s.pkEnded && !activeMatch(s) && done < DEFAULT_MATCHES ? 'primary' : '' })}
+    ${B('结束 PK，去用指定卡', 'endPK', { on: !s.pkEnded && !activeMatch(s), kind: !s.pkEnded && done >= DEFAULT_MATCHES && !activeMatch(s) ? 'primary' : '' })}</div></div>`;
 }
 
 function renderIntro(s) {
   const d = s.demo;
   const q = d ? samples[d.i] : null;
   const step = d ? d.step : null;
-  const hasNext = !d || (d.step === 'answer' && d.i + 1 < samples.length);
-  return matchRow(s) + `<div class="block"><h3>规则演示 · 示例题</h3>
+  const hasNext = !s.pkEnded && (!d || (d.step === 'answer' && d.i + 1 < samples.length));
+  const t = s.screen.type;
+  return `<div class="block"><h3>开场画面</h3><div class="slots c2">${B('标题', 'title', { kind: t === 'title' ? 'on' : '' })}${B('服务一览', 'services', { kind: t === 'services' ? 'on' : '' })}</div></div>
+    <div class="block"><h3>规则演示 · 示例题</h3>
     ${qBox(q, step, d ? `示例 ${d.i + 1} / ${samples.length}` : '共 3 道，不计分')}
     <div class="slots c3">${B(d ? '下一道示例' : '出示例题', 'demoAsk', { on: hasNext, kind: 'primary' })}
       ${B('显示选项', 'step', { on: step === 'text', data: { to: 'options', target: 'demo' } })}
       ${B('揭晓答案', 'step', { on: step === 'options', data: { to: 'answer', target: 'demo' } })}</div>
-    <div class="slots c2">${B('结束示例', 'demoEnd', { on: !!d })}${B('展示窗回到标题', 'title')}</div></div>`;
+    <div class="slots c2">${B('结束示例', 'demoEnd', { on: !!d })}<span></span></div></div>`;
 }
 
 function renderPK(s) {
+  if (!s.matches.length) return matchRow(s) + gate('还没有开始 PK');
   const m = activeMatch(s) || curMatch(s);
   const live = !!activeMatch(s);
   const ready = live && !m.p.includes(null);
@@ -424,15 +439,25 @@ function renderChain(s) {
       <input type="search" id="q" value="${esc(ui.query)}" placeholder="例如：火锅、何乐">${results}</div>`;
 }
 
+function renderPanel(s, tab) {
+  if (tab === 'intro') return renderIntro(s);
+  if (tab === 'pk') return renderPK(s);
+  if (tab === 'cards') {
+    if (!s.pkEnded) return gate('PK 结束后集中使用指定卡', B('结束 PK，去用指定卡', 'endPK', { on: !activeMatch(s) }));
+    return renderCards(s);
+  }
+  if (!s.chain) return gate(s.pkEnded ? '指定卡用完后，在"指定卡"环节生成接龙' : 'PK 和指定卡完成后生成接龙');
+  return renderChain(s);
+}
+
 function render() {
+  if (!ui.tab) ui.tab = phaseOf(state);
   const focus = document.activeElement && document.activeElement.id === 'q';
   const caret = focus ? document.activeElement.selectionStart : 0;
-  const panel = document.getElementById('panel');
   const scroll = window.scrollY;
-  document.getElementById('steps').innerHTML = renderSteps();
+  document.getElementById('tabs').innerHTML = renderTabs();
   document.getElementById('tools').innerHTML = renderTools();
-  const ph = phaseOf(state);
-  panel.innerHTML = ph === 'intro' ? renderIntro(state) : ph === 'pk' ? renderPK(state) : ph === 'cards' ? renderCards(state) : renderChain(state);
+  document.getElementById('panel').innerHTML = renderPanel(state, ui.tab);
   window.scrollTo(0, scroll);
   if (focus) {
     const el = document.getElementById('q');

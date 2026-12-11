@@ -50,6 +50,10 @@
   .locks { margin-top: 50px; display: grid; gap: 26px; }
   .lock { font-size: 52px; background: var(--bg2); border-radius: 20px; padding: 26px 40px; display: flex; justify-content: space-between; gap: 40px; }
   .lock span { color: var(--gold); font-size: 40px; }
+  .svcs { display: flex; flex-wrap: wrap; gap: 14px 16px; align-content: flex-start; }
+  .svcs span { font-size: 30px; padding: 10px 22px; border-radius: 999px; background: var(--bg2); border: 2px solid #ffffff14; opacity: 0; animation: pop .4s ease forwards; }
+  .svcs span:nth-child(5n+1) { border-color: var(--gold); }
+  @keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
   .flow { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 30px; }
   .who { font-size: 110px; font-weight: 800; line-height: 1.1; position: relative; }
   .who .role { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 28px; font-size: 32px; font-weight: 500; color: var(--muted); white-space: nowrap; }

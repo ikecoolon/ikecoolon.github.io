@@ -28,6 +28,19 @@ function svcLine(s, giver) {
 const V = {
   title: () => `<div class="screen center"><div class="label">2026 → 2027</div><div class="big">跨年服务接龙</div></div>`,
 
+  // 占位版：匿名列出全部服务（不显示提供者，指定卡环节要匿名选），具体设计待定
+  services(s) {
+    let seed = (s.screen.seed || 1) >>> 0;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const all = people.flatMap((p) => p.services.map((x) => x.text));
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    return `<div class="screen"><div class="bar"><span class="h2">${people.length} 人 · ${all.length} 项服务</span></div>
+      <div class="svcs">${all.map((t, i) => `<span style="animation-delay:${(i * 0.04).toFixed(2)}s">${esc(t)}</span>`).join('')}</div></div>`;
+  },
+
   q(s) {
     let q, step, bar;
     if (s.screen.demo) {
