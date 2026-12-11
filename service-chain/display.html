@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>展示窗 · 跨年服务接龙</title>
+<style>
+  :root { --bg: #10192b; --bg2: #18243b; --ink: #f6efe2; --muted: #9aa6bd; --gold: #f2c46d; --red: #e0714a; --ok: #6fcf97; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; background: radial-gradient(ellipse at 50% 30%, #1f2e4b 0%, var(--bg) 70%); overflow: hidden; }
+  .screen { position: absolute; inset: 0; padding: 80px 120px; box-sizing: border-box; display: flex; flex-direction: column; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .center { align-items: center; justify-content: center; text-align: center; }
+  .label { font-size: 36px; color: var(--gold); letter-spacing: .1em; }
+  .big { font-size: 120px; font-weight: 800; letter-spacing: .06em; }
+  .h1 { font-size: 72px; font-weight: 700; }
+  .h2 { font-size: 52px; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .bar { display: flex; justify-content: space-between; align-items: center; font-size: 40px; margin-bottom: 40px; }
+  .score { font-size: 56px; font-weight: 700; }
+  .score b { color: var(--gold); padding: 0 .3em; }
+  .qtext { font-size: 60px; line-height: 1.55; font-weight: 500; margin: 20px 0 50px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .opt { font-size: 52px; padding: 26px 36px; border-radius: 20px; background: var(--bg2); border: 3px solid transparent; }
+  .opt b { color: var(--gold); margin-right: .5em; }
+  .opt.right { border-color: var(--ok); background: #1d3b2e; }
+  .opt.dim { opacity: .35; }
+  .ref { font-size: 36px; color: var(--muted); margin-top: 30px; }
+  .vs { display: flex; align-items: center; gap: 80px; margin-top: 60px; }
+  .pcard { width: 620px; padding: 60px 20px; border-radius: 28px; background: var(--bg2); font-size: 96px; font-weight: 700; border: 4px solid var(--gold); }
+  .pcard.empty { border-style: dashed; color: var(--muted); border-color: var(--muted); }
+  .pcard.spin { color: var(--muted); }
+  .vs .x { font-size: 80px; color: var(--red); font-weight: 800; }
+  .cats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 32px; margin-top: 60px; }
+  .cat { background: var(--bg2); border-radius: 28px; padding: 44px 30px; text-align: center; }
+  .cat .ic { font-size: 96px; }
+  .cat .nm { font-size: 52px; font-weight: 700; margin: 16px 0 6px; }
+  .cat .n { font-size: 40px; color: var(--gold); }
+  .cat .eg { font-size: 30px; color: var(--muted); margin-top: 22px; line-height: 1.6; }
+  .cat.zero { opacity: .3; }
+  .items { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 28px; flex: 1; margin-top: 30px; }
+  .it { background: var(--bg2); border-radius: 24px; padding: 30px 34px; display: flex; gap: 26px; align-items: center; }
+  .it .no { font-size: 80px; font-weight: 800; color: var(--gold); min-width: 1.4em; text-align: center; }
+  .it .tx { font-size: 44px; line-height: 1.4; }
+  .svc { font-size: 72px; font-weight: 700; color: var(--gold); margin: 30px 0; }
+  .giver { font-size: 64px; margin-top: 40px; }
+  .flip { display: inline-block; animation: flip .6s ease; }
+  @keyframes flip { from { transform: rotateX(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  .locks { margin-top: 50px; display: grid; gap: 26px; }
+  .lock { font-size: 52px; background: var(--bg2); border-radius: 20px; padding: 26px 40px; display: flex; justify-content: space-between; gap: 40px; }
+  .lock span { color: var(--gold); font-size: 40px; }
+  .pair { display: flex; align-items: center; justify-content: center; gap: 60px; font-size: 110px; font-weight: 800; }
+  .pair .arrow { color: var(--red); }
+  .two { display: flex; gap: 40px; justify-content: center; margin-top: 60px; }
+  .two div { font-size: 52px; background: var(--bg2); border-radius: 20px; padding: 30px 46px; border: 3px solid transparent; }
+  .two .chosen { border-color: var(--gold); }
+  .two .dim { opacity: .35; }
+  .ring { position: absolute; inset: 0; }
+  .node { position: absolute; transform: translate(-50%, -50%); font-size: 30px; padding: 6px 16px; border-radius: 999px; background: #ffffff10; color: var(--muted); white-space: nowrap; transition: all .4s ease; }
+  .node.giver, .node.recv { background: var(--gold); color: #1b1b1b; font-weight: 700; font-size: 36px; }
+  .ringcenter { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); text-align: center; width: 1000px; }
+  .ringcenter .p { font-size: 76px; font-weight: 800; }
+  .ringcenter .s { font-size: 44px; color: var(--gold); margin-top: 20px; min-height: 1.4em; }
+  .qr { position: absolute; right: 50px; bottom: 50px; background: #fff; padding: 14px; border-radius: 16px; text-align: center; color: #222; font-size: 24px; }
+  .qr svg { display: block; width: 400px; height: 400px; }
+  .note { position: absolute; right: 60px; bottom: 50px; font-size: 32px; color: var(--muted); }
+  .done-title { position: absolute; left: 0; right: 0; top: 44px; text-align: center; font-size: 56px; font-weight: 800; color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="shared/data.js"></script>
+<script src="shared/core.js"></script>
+<script src="display.js"></script>
+</body>
+</html>

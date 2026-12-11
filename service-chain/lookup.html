@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>查询 · 跨年服务接龙</title>
+<style>
+  :root {
+    --bg: #fbf6f0;
+    --card: #ffffff;
+    --text: #2b2420;
+    --muted: #8a7d73;
+    --line: #ecdfd3;
+    --accent: #b4532a;
+    --accent-soft: #f6e4d9;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1815;
+      --card: #27211d;
+      --text: #f1e8e0;
+      --muted: #a89a8e;
+      --line: #3a312b;
+      --accent: #e08a5f;
+      --accent-soft: #3a2a21;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0 16px calc(32px + env(safe-area-inset-bottom, 0px));
+  }
+  h1 {
+    margin: 0;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 0 12px;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: .04em;
+  }
+  .search {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 8px 0 10px;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+    background: var(--bg);
+  }
+  .search input {
+    width: 100%;
+    font: inherit;
+    font-size: 17px;
+    padding: 12px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--text);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .search input:focus { border-color: var(--accent); }
+  .count { margin: 4px 2px 10px; font-size: 14px; color: var(--muted); }
+  .mine {
+    margin: 8px 0 18px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--accent-soft);
+    border: 1.5px solid var(--accent);
+  }
+  .mine h2 { margin: 0 0 10px; font-size: 18px; color: var(--accent); }
+  .mine .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .mine .card + .card { margin-top: 10px; }
+  .mine .label { font-size: 15px; color: var(--muted); }
+  .mine .label b { color: var(--text); font-weight: 600; }
+  .mine .svc { margin-top: 4px; font-size: 19px; font-weight: 600; word-break: break-word; }
+  .mine + .mine { margin-top: -6px; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+  }
+  .pair { font-weight: 600; word-break: break-word; }
+  .pair .arrow { color: var(--accent); margin: 0 .35em; font-weight: 400; }
+  .pair .idx { color: var(--muted); font-weight: 400; font-size: 13px; margin-right: .5em; font-variant-numeric: tabular-nums; }
+  .svc-line { margin-top: 2px; word-break: break-word; }
+  .note { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); font-weight: 400; }
+  mark { background: none; color: var(--accent); font-weight: 700; }
+  ul.list li.empty { background: none; border: 0; }
+  .empty, .error { padding: 32px 8px; text-align: center; color: var(--muted); }
+  .error { color: var(--text); font-size: 17px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>跨年服务接龙</h1>
+  <div id="app"></div>
+</div>
+<script>
+(async function () {
+  'use strict';
+  var app = document.getElementById('app');
+  var NOTE = '二选一，活动后商量';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function showError() {
+    app.innerHTML = '<div class="error">链接无效或不完整，请向主持人重新索取链接</div>';
+  }
+
+  async function decode(str) {
+    var b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64);
+    var bytes = Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+    var json = await new Response(
+      new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+    ).text();
+    return JSON.parse(json);
+  }
+
+  function readParam() {
+    var h = location.hash.replace(/^#/, '');
+    var parts = h.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].indexOf('d=') === 0) return parts[i].slice(2);
+    }
+    return '';
+  }
+
+  function normalize(data) {
+    if (!data || data.v !== 1 || !Array.isArray(data.r) || data.r.length < 2) return null;
+    var rows = [];
+    for (var i = 0; i < data.r.length; i++) {
+      var r = data.r[i];
+      if (!Array.isArray(r) || typeof r[0] !== 'string' || !r[0].trim()) return null;
+      var c = r[3] === 0 || r[3] === 1 ? r[3] : -1;
+      rows.push({ name: r[0].trim(), s: [String(r[1] == null ? '' : r[1]), String(r[2] == null ? '' : r[2])], chosen: c });
+    }
+    return rows;
+  }
+
+  var rows;
+  try {
+    var d = readParam();
+    if (!d || !/^[A-Za-z0-9_-]+$/.test(d)) return showError();
+    rows = normalize(await decode(d));
+  } catch (e) {
+    rows = null;
+  }
+  if (!rows) return showError();
+
+  var n = rows.length;
+
+  function serviceText(p) {
+    return p.chosen === -1 ? p.s[0] + ' / ' + p.s[1] : p.s[p.chosen];
+  }
+
+  function hl(text, q) {
+    if (!q) return esc(text);
+    var lower = text.toLowerCase();
+    var out = '', pos = 0, idx;
+    while ((idx = lower.indexOf(q, pos)) !== -1) {
+      out += esc(text.slice(pos, idx)) + '<mark>' + esc(text.slice(idx, idx + q.length)) + '</mark>';
+      pos = idx + q.length;
+    }
+    return out + esc(text.slice(pos));
+  }
+
+  function serviceHtml(p, q) {
+    var html = hl(serviceText(p), q);
+    if (p.chosen === -1) html += '<span class="note">' + NOTE + '</span>';
+    return html;
+  }
+
+  app.innerHTML =
+    '<div class="search"><input id="q" type="search" placeholder="搜你的名字或服务" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>' +
+    '<div id="mine"></div><div class="count" id="count"></div><ul class="list" id="list"></ul>';
+
+  var input = document.getElementById('q');
+  var mineEl = document.getElementById('mine');
+  var countEl = document.getElementById('count');
+  var listEl = document.getElementById('list');
+
+  function render() {
+    var raw = input.value.trim();
+    var q = raw.toLowerCase();
+
+    var mineHtml = '';
+    if (raw) {
+      for (var i = 0; i < n; i++) {
+        if (rows[i].name !== raw) continue;
+        var me = rows[i];
+        var to = rows[(i + 1) % n];
+        var from = rows[(i - 1 + n) % n];
+        mineHtml +=
+          '<section class="mine"><h2>我的结果</h2>' +
+          '<div class="card"><div class="label">我送给 <b>' + esc(to.name) + '</b>：</div>' +
+          '<div class="svc">' + serviceHtml(me, '') + '</div></div>' +
+          '<div class="card"><div class="label">我收到 <b>' + esc(from.name) + '</b> 的：</div>' +
+          '<div class="svc">' + serviceHtml(from, '') + '</div></div>' +
+          '</section>';
+      }
+    }
+    mineEl.innerHTML = mineHtml;
+
+    var items = [];
+    for (var j = 0; j < n; j++) {
+      var g = rows[j], r = rows[(j + 1) % n];
+      if (q) {
+        var hit = g.name.toLowerCase().indexOf(q) !== -1 ||
+          r.name.toLowerCase().indexOf(q) !== -1 ||
+          serviceText(g).toLowerCase().indexOf(q) !== -1;
+        if (!hit) continue;
+      }
+      items.push(
+        '<li><div class="pair"><span class="idx">' + (j + 1) + '</span>' +
+        hl(g.name, q) + '<span class="arrow">→</span>' + hl(r.name, q) + '</div>' +
+        '<div class="svc-line">' + serviceHtml(g, q) + '</div></li>'
+      );
+    }
+
+    countEl.textContent = q ? '找到 ' + items.length + ' 环 / 共 ' + n + ' 环' : '共 ' + n + ' 环';
+    listEl.innerHTML = items.length ? items.join('') : '<li class="empty">没有匹配的结果</li>';
+  }
+
+  input.addEventListener('input', render);
+  window.addEventListener('hashchange', function () { location.reload(); });
+  render();
+})();
+</script>
+</body>
+</html>
