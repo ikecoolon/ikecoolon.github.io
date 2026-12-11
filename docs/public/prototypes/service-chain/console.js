@@ -106,7 +106,7 @@ const A = {
     act((s) => {
       s.demo = null;
       s.pkStarted = true;
-      s.matches.push({ p: [null, null], score: [0, 0], target: 4, winner: null, q: null, asked: 0 });
+      s.matches.push({ p: [null, null], score: [0, 0], winner: null, q: null, asked: 0 });
       s.drawSlots = [];
       s.screen = { type: 'players' };
     }),
@@ -153,27 +153,12 @@ const A = {
       m.asked++;
       s.screen = { type: 'q' };
     }),
+  // 只累加分数；几分算赢由主持人临场决定，用"判 X 获胜"结束本场
   score: ({ k }) =>
     act((s) => {
       const m = activeMatch(s);
       m.q.scored = true;
-      if (+k >= 0) {
-        m.score[+k]++;
-        if (m.score[+k] >= m.target) {
-          m.winner = +k;
-          s.screen = { type: 'win' };
-        }
-      }
-    }),
-  target3: () =>
-    act((s) => {
-      const m = activeMatch(s);
-      m.target = 3;
-      const k = m.score.findIndex((x) => x >= 3);
-      if (k >= 0) {
-        m.winner = k;
-        s.screen = { type: 'win' };
-      }
+      if (+k >= 0) m.score[+k]++;
     }),
   manualWin: ({ k }) =>
     act((s) => {
@@ -366,7 +351,7 @@ function demoBlock(s) {
       ${B('结束示例', 'demoEnd', { on: !!d })}</div></div>`;
 }
 
-const EMPTY_MATCH = { p: [null, null], score: [0, 0], target: 4, winner: null, q: null, asked: 0 };
+const EMPTY_MATCH = { p: [null, null], score: [0, 0], winner: null, q: null, asked: 0 };
 
 function renderPK(s) {
   const m = activeMatch(s) || curMatch(s) || EMPTY_MATCH;
@@ -385,7 +370,7 @@ function renderPK(s) {
     ? '还没有开始比赛'
     : !live
       ? `第 ${s.matches.length} 场结束 · ${esc(name(m.p[m.winner]))} 获得指定卡`
-      : `第 ${s.matches.length} 场 · 先得 ${m.target} 分获胜`;
+      : `第 ${s.matches.length} 场 · 进行中`;
   const qStatus = live && m.q ? `第 ${m.asked} 题 · ${m.q.id} · ${m.q.scored ? '已判分' : STEP_LABEL[step]}` : ready ? '选手就位后出题' : live ? '先确定两位选手' : '—';
 
   const canAsk = ready && (!m.q || m.q.scored) && left > 0;
@@ -396,14 +381,14 @@ function renderPK(s) {
 
   return matchRow(s) + demoBlock(s) + `<div class="block"><h3>${status}</h3>
       <div class="players">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>
-      <div class="slots c2" style="margin-top:8px">${B('随机两人', 'randomBoth', { on: live && !m.q })}${B('本场改为先得 3 分', 'target3', { on: live && m.target === 4 && ready })}</div></div>
+      <div class="slots c2" style="margin-top:8px">${B('随机两人', 'randomBoth', { on: live && !m.q })}<span></span></div></div>
     <div class="block"><h3>出题 · ${qStatus}</h3>
       <div class="slots c3">${B(m.q ? '下一题' : '出题', 'ask', { on: canAsk, kind: 'primary' })}
         ${B('显示选项', 'step', { on: step === 'text', data: { to: 'options', target: 'match' } })}
         ${B('揭晓答案', 'step', { on: step === 'options', data: { to: 'answer', target: 'match' } })}</div>
       <div class="slots c3">${[0, 1].map((k) => B('+1 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`), 'score', { on: step === 'answer' && !m.q.scored, kind: 'primary', data: { k } })).join('')}
         ${B('本题无人得分', 'score', { on: step === 'answer' && !m.q.scored, data: { k: -1 } })}</div>
-      <div class="slots c2">${[0, 1].map((k) => B('判 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`) + ' 胜', 'manualWin', { on: ready, data: { k } })).join('')}</div></div>
+      <div class="slots c2">${[0, 1].map((k) => B('判 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`) + ' 获胜', 'manualWin', { on: ready, kind: ready ? 'primary' : '', data: { k } })).join('')}</div></div>
     <div class="block"><h3>点名字上场（填入空位）</h3><div class="names">${nameBtns}</div></div>`;
 }
 
@@ -540,7 +525,7 @@ function renderInfo(s) {
   } else if ((t === 'q' || t === 'players' || t === 'win') && curMatch(s)) {
     const m = curMatch(s);
     sub = `第 ${s.matches.length} 场`;
-    add('比分', `${esc(name(m.p[0]))} ${m.score[0]} : ${m.score[1]} ${esc(name(m.p[1]))} <span class="muted">· 先得 ${m.target} 分</span>`);
+    add('比分', `${esc(name(m.p[0]))} ${m.score[0]} : ${m.score[1]} ${esc(name(m.p[1]))}`);
     if (m.q && t === 'q') add('题目', `第 ${m.asked} 题 · ${m.q.id} · ${m.q.scored ? '已判分' : STEP_LABEL[m.q.step]}`);
     add('题库', `剩 ${questions.length - s.qCursor} 题`);
   } else if ((t === 'wall' || t === 'list' || t === 'picked') && s.turn && s.cards[s.turn.k]) {

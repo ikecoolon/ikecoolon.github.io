@@ -9,7 +9,7 @@ window.SC = (() => {
   const initialState = () => ({
     screen: { type: 'title' },
     demo: null, // { i, step }
-    matches: [], // { p:[id,id], score:[0,0], target, winner, q:{ id, step, scored } | null, asked }
+    matches: [], // { p:[id,id], score:[0,0], winner, q:{ id, step, scored } | null, asked }
     qCursor: 0,
     drawSeq: 0,
     pkEnded: false,
