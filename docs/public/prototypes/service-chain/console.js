@@ -480,14 +480,14 @@ function suggestions(s, q) {
   return list.filter((x) => x.r >= 0).sort((a, b) => a.r - b.r).slice(0, 8);
 }
 
-// 亮点服务：提前标记的有趣服务，点一下在地球仪上聚焦，提示文字只给主持人看
+// 亮点服务：提前标记的有趣服务，点一下在地球仪上聚焦
 function starBlock(s, on) {
   const stars = people.flatMap((p) => p.services.map((x, si) => ({ p, x, key: SC.svcKey(p.id, si) }))).filter((it) => it.x.star);
   if (!stars.length) return '';
   const focus = s.globe && s.globe.focus;
   return `<div class="block"><h3>亮点服务 · ${stars.length} 项</h3>${stars.map((it) =>
     `<button class="star ${on && focus === it.key ? 'on' : ''}" data-act="focusKey" data-key="${it.key}" ${on ? '' : 'disabled'}>
-      <span class="t">★ ${esc(it.x.text)}<span class="k">${esc(it.p.name)}</span></span><span class="n">${esc(it.x.star)}</span></button>`).join('')}</div>`;
+      <span class="t">★ ${esc(it.x.text)}<span class="k">${esc(it.p.name)}</span></span></button>`).join('')}</div>`;
 }
 
 function globeBlock(s, on) {
