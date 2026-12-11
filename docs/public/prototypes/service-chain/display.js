@@ -4,8 +4,6 @@ const PAGE_SIZE = 9;
 const stage = document.getElementById('stage');
 let state = SC.load();
 let lastDraw = state.drawSeq;
-let ringTimer = null;
-let ringIndex = 0;
 let lastKey = '';
 
 function fit() {
@@ -27,19 +25,6 @@ function svcLine(s, giver) {
 
 const V = {
   title: () => `<div class="screen center"><div class="label">2026 → 2027</div><div class="big">跨年服务接龙</div></div>`,
-
-  // 占位版：匿名列出全部服务（不显示提供者，指定卡环节要匿名选），具体设计待定
-  services(s) {
-    let seed = (s.screen.seed || 1) >>> 0;
-    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const all = people.flatMap((p) => p.services.map((x) => x.text));
-    for (let i = all.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [all[i], all[j]] = [all[j], all[i]];
-    }
-    return `<div class="screen"><div class="bar"><span class="h2">${people.length} 人 · ${all.length} 项服务</span></div>
-      <div class="svcs">${all.map((t, i) => `<span style="animation-delay:${(i * 0.04).toFixed(2)}s">${esc(t)}</span>`).join('')}</div></div>`;
-  },
 
   q(s) {
     let q, step, bar;
@@ -137,55 +122,7 @@ const V = {
       </div></div>`;
   },
 
-  done(s) {
-    const n = s.chain.length;
-    const nodes = s.chain.map((id, i) => {
-      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-      const x = 960 + Math.cos(a) * 820;
-      const y = 560 + Math.sin(a) * 400;
-      return `<div class="node" data-i="${i}" style="left:${x}px;top:${y}px">${esc(name(id))}</div>`;
-    }).join('');
-    const url = s.lookup && s.lookup.url;
-    let corner = '';
-    if (url && window.qrcode) {
-      const qr = qrcode(0, 'L');
-      qr.addData(url);
-      qr.make();
-      corner = `<div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}扫码查询</div>`;
-    }
-    return `<div class="screen"><div class="done-title">分配完毕 · ${n} 人连成一个大环</div>
-      <div class="ring">${nodes}</div>
-      <div class="ringcenter"><div class="p" id="rp"></div><div class="s" id="rs"></div></div>${corner}</div>`;
-  },
 };
-
-function startRing(s) {
-  stopRing();
-  const n = s.chain.length;
-  const tick = () => {
-    const g = s.chain[ringIndex % n];
-    const r = s.chain[(ringIndex + 1) % n];
-    stage.querySelectorAll('.node').forEach((el) => {
-      const i = +el.dataset.i;
-      el.className = 'node' + (i === ringIndex % n ? ' giver' : i === (ringIndex + 1) % n ? ' recv' : '');
-    });
-    const rp = document.getElementById('rp');
-    const rs = document.getElementById('rs');
-    if (rp) rp.textContent = `${name(g)} → ${name(r)}`;
-    if (rs) {
-      const line = svcLine(s, g);
-      const chosen = line.find((x) => x.chosen);
-      rs.textContent = chosen ? chosen.text : line.map((x) => x.text).join(' / ');
-    }
-    ringIndex = (ringIndex + 1) % n;
-  };
-  tick();
-  ringTimer = setInterval(tick, 2600);
-}
-function stopRing() {
-  if (ringTimer) clearInterval(ringTimer);
-  ringTimer = null;
-}
 
 function animateDraw(s) {
   const pool = people.filter((p) => !p.host).map((p) => p.name);
@@ -208,17 +145,152 @@ function animateDraw(s) {
   }, 80);
 }
 
+// ---------- 地球仪：服务一览与分配完毕共用 ----------
+const GL = { key: null, model: null, els: [], ctx: null, raf: 0, cur: null, s: null };
+const GLOBE_R = 400;
+const CX = 960;
+const CY = 570;
+
+const globeKey = (s) => [s.screen.type, s.screen.seed || '', (s.chain || []).join(','), s.lookup ? s.lookup.url : ''].join('|');
+
+function buildGlobe(s) {
+  const model = SC.globeModel(s);
+  const title = s.screen.type === 'services'
+    ? `${people.length} 人 · ${model.items.length} 项服务`
+    : `分配完毕 · ${s.chain.length} 人连成一个大环`;
+  let qr = '';
+  if (s.screen.type === 'done' && s.lookup && s.lookup.url && window.qrcode) {
+    const q = qrcode(0, 'L');
+    q.addData(s.lookup.url);
+    q.make();
+    qr = `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}扫码查询</div>`;
+  }
+  stage.innerHTML = `<div class="screen globe"><canvas width="1920" height="1080"></canvas>
+    <div class="gtitle">${title}</div>
+    ${model.items.map((it) => `<div class="gl ${it.kind}">${esc(it.text)}</div>`).join('')}
+    <div class="band" hidden></div>${qr}</div>`;
+  GL.model = model;
+  GL.els = [...stage.querySelectorAll('.gl')];
+  GL.ctx = stage.querySelector('canvas').getContext('2d');
+  GL.band = stage.querySelector('.band');
+  GL.cur = null;
+  if (!GL.raf) GL.raf = requestAnimationFrame(frame);
+}
+
+function stopGlobe() {
+  cancelAnimationFrame(GL.raf);
+  GL.raf = 0;
+  GL.key = null;
+}
+
+function updateBand(s) {
+  if (!GL.band) return;
+  const f = s.globe && s.globe.focus;
+  if (s.screen.type !== 'done' || !f || !s.chain.includes(f)) {
+    GL.band.hidden = true;
+    return;
+  }
+  const line = svcLine(s, f);
+  const chosen = line.find((x) => x.chosen);
+  const gift = chosen
+    ? `<span class="pill">${esc(chosen.text)}</span>`
+    : `<span class="pill sm">${esc(line[0].text)}</span><span class="or">或</span><span class="pill sm">${esc(line[1].text)}</span><span class="pick">二选一</span>`;
+  GL.band.innerHTML = `<span class="role">送出</span><b>${esc(name(f))}</b><span class="arr">→</span><span class="role">收到</span><b>${esc(name(receiverOf(s, f)))}</b>${gift}`;
+  GL.band.hidden = false;
+}
+
+function frame() {
+  GL.raf = requestAnimationFrame(frame);
+  const s = GL.s;
+  const t = SC.globeTarget(s, GL.model, Date.now());
+  if (!GL.cur) GL.cur = { ...t };
+  const c = GL.cur;
+  let ty = t.yaw;
+  while (ty - c.yaw > Math.PI) ty -= Math.PI * 2;
+  while (ty - c.yaw < -Math.PI) ty += Math.PI * 2;
+  c.yaw += (ty - c.yaw) * 0.12;
+  c.pitch += (t.pitch - c.pitch) * 0.12;
+  c.zoom += (t.zoom - c.zoom) * 0.12;
+
+  const R = GLOBE_R * c.zoom;
+  const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+  const items = GL.model.items;
+  const n = items.length;
+  // 聚焦一环时，同时点亮送出者、服务、接收者三个标签
+  const hot = new Set();
+  if (t.focus >= 0) {
+    hot.add(t.focus);
+    if (items[t.focus].kind === 'link') {
+      hot.add((t.focus - 1 + n) % n);
+      hot.add((t.focus + 1) % n);
+    }
+  }
+  const proj = items.map((p) => {
+    const x1 = p.x * cy + p.z * sy;
+    const z1 = -p.x * sy + p.z * cy;
+    const y2 = p.y * cp - z1 * sp;
+    const z2 = p.y * sp + z1 * cp;
+    const persp = 3.2 / (3.2 - z2);
+    return { x: CX + x1 * R * persp, y: CY - y2 * R * persp, z: z2, persp };
+  });
+
+  const ctx = GL.ctx;
+  ctx.clearRect(0, 0, 1920, 1080);
+  if (GL.model.thread) {
+    ctx.lineWidth = 2;
+    for (let i = 0; i < n; i++) {
+      const a = proj[i];
+      const b = proj[(i + 1) % n];
+      const d = ((a.z + b.z) / 2 + 1) / 2;
+      const lit = hot.has(i) && hot.has((i + 1) % n);
+      ctx.strokeStyle = lit ? 'rgba(242,196,109,.95)' : `rgba(242,196,109,${(t.focus >= 0 ? 0.06 : 0.08 + 0.4 * d * d).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+
+  const grow = 0.6 + 0.4 * c.zoom;
+  proj.forEach((p, i) => {
+    const el = GL.els[i];
+    const d = (p.z + 1) / 2;
+    let scale = p.persp * (0.55 + 0.45 * d) * grow;
+    let op = 0.1 + 0.9 * d * d;
+    const isHot = hot.has(i);
+    if (t.focus >= 0 && !isHot) op *= 0.18;
+    if (isHot) {
+      op = 1;
+      const base = +el.dataset.base || 30;
+      scale = Math.max(scale, (i === t.focus ? 64 : 48) / base);
+    }
+    el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+    el.style.opacity = op.toFixed(3);
+    el.style.zIndex = isHot ? 1000 : Math.round(d * 100);
+    el.classList.toggle('hot', isHot);
+  });
+}
+
 function render(s) {
   state = s;
   const type = s.screen.type;
-  const view = V[type] || V.title;
-  // 完成页在别的状态变化（如补记选择）时不重建，避免动画跳回开头
-  const key = JSON.stringify(s.screen) + (type === 'done' ? (s.lookup && s.lookup.url) : JSON.stringify(s));
-  if (type === 'done' && key === lastKey) return;
+  if (type === 'services' || type === 'done') {
+    GL.s = s;
+    const key = globeKey(s);
+    if (key !== GL.key) {
+      GL.key = key;
+      buildGlobe(s);
+      GL.els.forEach((el) => (el.dataset.base = parseFloat(getComputedStyle(el).fontSize) || 30));
+    }
+    updateBand(s);
+    lastKey = '';
+    return;
+  }
+  stopGlobe();
+  const key = JSON.stringify(s);
+  if (key === lastKey) return;
   lastKey = key;
-  stopRing();
-  stage.innerHTML = view(s);
-  if (type === 'done') startRing(s);
+  stage.innerHTML = (V[type] || V.title)(s);
   if (type === 'players' && s.drawSeq !== lastDraw) animateDraw(s);
   lastDraw = s.drawSeq;
 }

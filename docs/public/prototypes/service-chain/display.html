@@ -50,10 +50,6 @@
   .locks { margin-top: 50px; display: grid; gap: 26px; }
   .lock { font-size: 52px; background: var(--bg2); border-radius: 20px; padding: 26px 40px; display: flex; justify-content: space-between; gap: 40px; }
   .lock span { color: var(--gold); font-size: 40px; }
-  .svcs { display: flex; flex-wrap: wrap; gap: 14px 16px; align-content: flex-start; }
-  .svcs span { font-size: 30px; padding: 10px 22px; border-radius: 999px; background: var(--bg2); border: 2px solid #ffffff14; opacity: 0; animation: pop .4s ease forwards; }
-  .svcs span:nth-child(5n+1) { border-color: var(--gold); }
-  @keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
   .flow { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 30px; }
   .who { font-size: 110px; font-weight: 800; line-height: 1.1; position: relative; }
   .who .role { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 28px; font-size: 32px; font-weight: 500; color: var(--muted); white-space: nowrap; }
@@ -63,15 +59,22 @@
   .pill.sm { font-size: 48px; padding: 18px 36px; }
   .or { font-size: 40px; color: var(--muted); }
   .pick { font-size: 30px; color: var(--muted); margin-top: -6px; }
-  .ring { position: absolute; inset: 0; }
-  .node { position: absolute; transform: translate(-50%, -50%); font-size: 30px; padding: 6px 16px; border-radius: 999px; background: #ffffff10; color: var(--muted); white-space: nowrap; transition: all .4s ease; }
-  .node.giver, .node.recv { background: var(--gold); color: #1b1b1b; font-weight: 700; font-size: 36px; }
-  .ringcenter { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); text-align: center; width: 1000px; }
-  .ringcenter .p { font-size: 76px; font-weight: 800; }
-  .ringcenter .s { font-size: 44px; color: var(--gold); margin-top: 20px; min-height: 1.4em; }
-  .qr { position: absolute; right: 50px; bottom: 50px; background: #fff; padding: 14px; border-radius: 16px; text-align: center; color: #222; font-size: 24px; }
+  .globe { padding: 0; }
+  .globe canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  .gtitle { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 52px; font-weight: 800; color: var(--gold); z-index: 2000; }
+  .gl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 30px; color: var(--ink); will-change: transform, opacity; transform-origin: center; }
+  .gl.svc { font-size: 30px; padding: 4px 16px; border-radius: 999px; background: #ffffff10; }
+  .gl.name { font-size: 34px; font-weight: 800; }
+  .gl.link { font-size: 24px; color: var(--gold); }
+  .gl.hot { color: #1b1b1b; background: var(--gold); padding: 4px 18px; border-radius: 999px; font-weight: 800; box-shadow: 0 6px 30px #0008; }
+  .band { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 2000; display: flex; align-items: center; gap: 20px; white-space: nowrap; background: #0d1524ee; border: 2px solid var(--gold); border-radius: 24px; padding: 20px 36px; font-size: 48px; }
+  .band .role { font-size: 26px; color: var(--muted); }
+  .band .arr { color: var(--red); }
+  .band .pill { font-size: 40px; padding: 10px 24px; margin-left: 12px; }
+  .band .pill.sm { font-size: 32px; padding: 8px 20px; margin-left: 0; }
+  .band .pick { font-size: 24px; color: var(--muted); }
+  .qr { position: absolute; z-index: 2001; right: 50px; bottom: 50px; background: #fff; padding: 14px; border-radius: 16px; text-align: center; color: #222; font-size: 24px; }
   .qr svg { display: block; width: 300px; height: 300px; }
-  .done-title { position: absolute; left: 0; right: 0; top: 44px; text-align: center; font-size: 56px; font-weight: 800; color: var(--gold); }
 </style>
 </head>
 <body>

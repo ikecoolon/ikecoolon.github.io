@@ -32,6 +32,16 @@
   .preview { position: sticky; top: 108px; }
   .preview .frame { aspect-ratio: 16 / 9; width: 100%; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 2px 12px #0002; }
   .preview iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .preview .frame { position: relative; }
+  /* 地球仪画面时，在预览上滚轮缩放、拖动旋转；其他画面不拦截 */
+  .grab { position: absolute; inset: 0; display: none; cursor: grab; }
+  .grab.on { display: block; }
+  .grab.on:active { cursor: grabbing; }
+  .suggest { border: 1px solid var(--line); border-radius: 6px; margin-top: 4px; overflow: hidden; }
+  .suggest button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; border-top: 1px solid var(--line); padding: 7px 10px; }
+  .suggest button:first-child { border-top: 0; }
+  .suggest button.sel { background: var(--accent-soft); }
+  .suggest .k { color: var(--muted); font-size: 12px; margin-left: 6px; }
 
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
   .block { padding: 12px 0; border-top: 1px solid var(--line); }
@@ -93,7 +103,7 @@
 </header>
 <nav class="tabs" id="tabs"></nav>
 <main>
-  <div class="preview"><div class="frame"><iframe src="display.html" title="展示窗预览"></iframe></div></div>
+  <div class="preview"><div class="frame"><iframe src="display.html" title="展示窗预览"></iframe><div class="grab" id="grab"></div></div></div>
   <div class="panel" id="panel"></div>
 </main>
 <script src="shared/data.js"></script>

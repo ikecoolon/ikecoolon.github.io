@@ -10,7 +10,9 @@ const PHASES = [
 
 let state = SC.load();
 let history = SC.loadHistory();
-const ui = { confirm: null, query: '', builtAt: null, msg: '', tab: null };
+const ui = { confirm: null, query: '', builtAt: null, msg: '', tab: null, sel: 0 };
+const isGlobe = (s) => s.screen.type === 'services' || s.screen.type === 'done';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- 派生 ----------
 const curMatch = (s) => s.matches[s.matches.length - 1] || null;
@@ -69,7 +71,11 @@ const A = {
     render();
   },
   title: () => act((s) => void (s.screen = { type: 'title' })),
-  services: () => act((s) => void (s.screen = { type: 'services', seed: Math.floor(Math.random() * 1e9) })),
+  services: () =>
+    act((s) => {
+      s.screen = { type: 'services', seed: Math.floor(Math.random() * 1e9) };
+      s.globe = SC.freshGlobe();
+    }),
   tab: ({ id }) => ((ui.tab = id), (ui.confirm = null), render()),
 
   // 示例题
@@ -245,7 +251,36 @@ const A = {
     }),
   progress: () => act((s) => void (s.screen = { type: 'progress' })),
   project: ({ id }) => act((s) => void (s.screen = { type: 'link', giver: id })),
-  done: () => act((s) => void (s.screen = { type: 'done' })),
+  done: () =>
+    act((s) => {
+      s.screen = { type: 'done' };
+      s.globe = SC.freshGlobe();
+    }),
+
+  // 地球仪视角：不进撤销历史
+  gZoom: ({ f }) =>
+    act((s) => {
+      s.globe = s.globe || SC.freshGlobe();
+      s.globe.zoom = clamp(s.globe.zoom * +f, 0.6, 3.2);
+    }, { record: false }),
+  gReset: () =>
+    act((s) => {
+      const t = SC.globeTarget(s, SC.globeModel(s), Date.now());
+      s.globe = { ...SC.freshGlobe(), yaw0: t.yaw };
+    }, { record: false }),
+  pickSug: ({ i }) => {
+    const it = suggestions(state, ui.query.trim())[+i];
+    if (!it) return;
+    ui.query = '';
+    ui.sel = 0;
+    if (isGlobe(state))
+      act((s) => {
+        s.globe = s.globe || SC.freshGlobe();
+        s.globe.focus = it.key;
+        s.globe.zoom = Math.max(s.globe.zoom, SC.GLOBE_FOCUS_ZOOM);
+      }, { record: false });
+    else A.project({ id: it.key });
+  },
   async download() {
     const html = await SC.buildLookupHtml(SC.lookupPayload(state));
     const a = document.createElement('a');
@@ -312,7 +347,8 @@ function matchRow(s) {
 
 function renderIntro(s) {
   const t = s.screen.type;
-  return `<div class="block"><h3>开场画面</h3><div class="slots c2">${B('标题', 'title', { kind: t === 'title' ? 'on' : '' })}${B('服务一览', 'services', { kind: t === 'services' ? 'on' : '' })}</div></div>`;
+  return `<div class="block"><h3>开场画面</h3><div class="slots c2">${B('标题', 'title', { kind: t === 'title' ? 'on' : '' })}${B('服务一览', 'services', { kind: t === 'services' ? 'on' : '' })}</div></div>
+    ${globeBlock(s, t === 'services')}${searchBlock(s, '搜索服务 · 在地球仪上聚焦', '例如：火锅', t === 'services')}`;
 }
 
 // 题目、选项和答案在左侧预览里看，右侧只放操作和状态
@@ -420,26 +456,53 @@ function linkLine(s, giver, project) {
     <div class="muted">${svc}</div></div>${project ? B('投到大屏', 'project', { data: { id: giver } }) : ''}</div>`;
 }
 
+// 服务一览里只能搜服务（球上没有名字）；接龙里搜名字或服务
+function suggestions(s, q) {
+  if (!q) return [];
+  let list;
+  if (ui.tab === 'intro') {
+    if (s.screen.type !== 'services') return [];
+    list = people.flatMap((p) => p.services.map((x, si) => ({ key: SC.svcKey(p.id, si), label: x.text, r: SC.rankMatch(q, [], x.text) })));
+  } else {
+    if (!s.chain) return [];
+    list = s.chain.map((g) => {
+      const r = receiverOf(s, g);
+      const text = SC.linkText(s, g);
+      return { key: g, label: `${name(g)} → ${name(r)}`, sub: text, r: SC.rankMatch(q, [name(g), name(r)], text) };
+    });
+  }
+  return list.filter((x) => x.r >= 0).sort((a, b) => a.r - b.r).slice(0, 8);
+}
+
+function globeBlock(s, on) {
+  return `<div class="block"><h3>地球仪 · 也可在左侧预览上滚轮缩放、拖动旋转</h3>
+    <div class="slots c3">${B('放大', 'gZoom', { on, data: { f: 1.25 } })}${B('缩小', 'gZoom', { on, data: { f: 0.8 } })}${B('复位', 'gReset', { on })}</div></div>`;
+}
+
+function searchBlock(s, title, placeholder, on) {
+  const q = ui.query.trim();
+  const sug = on ? suggestions(s, q) : [];
+  ui.sel = Math.min(ui.sel, Math.max(0, sug.length - 1));
+  const list = sug.length
+    ? `<div class="suggest">${sug.map((x, i) => `<button class="${i === ui.sel ? 'sel' : ''}" data-act="pickSug" data-i="${i}">${esc(x.label)}${x.sub ? `<span class="k">${esc(x.sub)}</span>` : ''}</button>`).join('')}</div>`
+    : on && q ? '<div class="muted" style="margin-top:4px">没有匹配</div>' : '';
+  return `<div class="block"><h3>${title}</h3><input type="search" id="q" autocomplete="off" value="${esc(ui.query)}" placeholder="${placeholder}" ${on ? '' : 'disabled'}>${list}</div>`;
+}
+
 function renderChain(s) {
   const n = s.chain.length;
   const revealed = Object.keys(s.revealed).length;
   const cur = s.screen.type === 'link' ? s.screen.giver : null;
-  const q = ui.query.trim();
-  let results = '';
-  if (q) {
-    const hit = s.chain.filter((g) => name(g).includes(q) || name(receiverOf(s, g)).includes(q) || byId[g].services.some((x) => x.text.includes(q)));
-    results = hit.length ? hit.slice(0, 10).map((g) => linkLine(s, g, true)).join('') : '<div class="muted">没有匹配</div>';
-  }
   const t = s.screen.type;
   return `<div class="block"><h3>揭晓 · 已揭晓 ${revealed} / ${n}（含指定卡）</h3>
       <div class="slots c3">${B('下一位', 'next', { on: revealed < n, kind: 'primary' })}${B('显示进度', 'progress', { kind: t === 'progress' ? 'on' : '' })}${B('分配完毕', 'done', { kind: t === 'done' ? 'on' : '' })}</div>
       <div class="current">${cur ? linkLine(s, cur, false) : '<span class="muted">大屏当前没有显示某一环</span>'}</div></div>
+    ${globeBlock(s, t === 'done')}
     <div class="block"><h3>查询页 · 生成后下载一次并上传</h3>
       <div class="slots c2">${B('下载查询页', 'download', { kind: ui.builtAt ? '' : 'primary' })}${B('预览查询页', 'previewLookup')}</div>
       <div class="line" style="flex-wrap:nowrap"><input type="url" id="lookupUrl" placeholder="上传后的查询页网址" value="${esc(s.lookup ? s.lookup.url : '')}">${B('保存', 'saveUrl')}</div>
       <div class="muted" style="margin-top:4px">${s.lookup ? '分配完毕页会显示这个网址的二维码' : '填好网址后，分配完毕页才会显示二维码'}</div></div>
-    <div class="block"><h3>搜索 · 名字或服务，投到大屏</h3>
-      <input type="search" id="q" value="${esc(ui.query)}" placeholder="例如：火锅、何乐">${results}</div>`;
+    ${searchBlock(s, t === 'done' ? '搜索 · 在地球仪上聚焦' : '搜索 · 投到大屏', '名字或服务，例如：火锅、何乐', true)}`;
 }
 
 function renderPanel(s, tab) {
@@ -461,6 +524,7 @@ function render() {
   document.getElementById('tabs').innerHTML = renderTabs();
   document.getElementById('tools').innerHTML = renderTools();
   document.getElementById('panel').innerHTML = renderPanel(state, ui.tab);
+  document.getElementById('grab').classList.toggle('on', isGlobe(state));
   window.scrollTo(0, scroll);
   if (focus) {
     const el = document.getElementById('q');
@@ -509,8 +573,63 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.id === 'q') {
     ui.query = e.target.value;
+    ui.sel = 0;
     render();
   }
 });
+
+// 搜索下拉：↑↓ 选择，回车确认，Esc 清空
+document.addEventListener('keydown', (e) => {
+  if (e.target.id !== 'q' || e.isComposing) return;
+  const n = suggestions(state, ui.query.trim()).length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (n) ui.sel = (ui.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    render();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (n) A.pickSug({ i: ui.sel });
+  } else if (e.key === 'Escape') {
+    ui.query = '';
+    ui.sel = 0;
+    render();
+  }
+});
+
+// 预览上拖动旋转、滚轮缩放：直接改视角并同步，不进撤销历史
+const grab = document.getElementById('grab');
+let drag = null;
+let pending = false;
+const viewSave = () => {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => {
+    pending = false;
+    SC.save(state);
+  });
+};
+grab.addEventListener('pointerdown', (e) => {
+  const t = SC.globeTarget(state, SC.globeModel(state), Date.now());
+  drag = { x: e.clientX, y: e.clientY, yaw: t.yaw, pitch: t.pitch };
+  grab.setPointerCapture(e.pointerId);
+});
+grab.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const g = state.globe || (state.globe = SC.freshGlobe());
+  g.focus = null;
+  g.yaw0 = drag.yaw + (e.clientX - drag.x) * 0.008;
+  g.pitch = clamp(drag.pitch + (e.clientY - drag.y) * 0.008, -1.3, 1.3);
+  g.t0 = Date.now();
+  viewSave();
+});
+const endDrag = () => (drag = null);
+grab.addEventListener('pointerup', endDrag);
+grab.addEventListener('pointercancel', endDrag);
+grab.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const g = state.globe || (state.globe = SC.freshGlobe());
+  g.zoom = clamp(g.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.6, 3.2);
+  viewSave();
+}, { passive: false });
 
 render();

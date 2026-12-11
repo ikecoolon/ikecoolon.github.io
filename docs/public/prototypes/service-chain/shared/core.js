@@ -163,6 +163,74 @@ window.SC = (() => {
     return [...ring.slice(k), ...ring.slice(0, k)];
   }
 
+  // ---------- 地球仪（控制台与展示窗共用同一套几何，保证两边转到同一角度） ----------
+  const GLOBE_SPEED = (Math.PI * 2) / 60000; // 约 60 秒一圈
+  const GLOBE_FOCUS_ZOOM = 2.2;
+  const freshGlobe = () => ({ zoom: 1, pitch: -0.3, yaw0: 0, t0: Date.now(), focus: null });
+
+  function seeded(seed) {
+    let x = seed >>> 0 || 1;
+    return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296);
+  }
+
+  // 球面螺旋：相邻序号在球面上也相邻，接龙可以沿螺旋连成一条线
+  function spiral(m) {
+    const c = Math.sqrt(m * Math.PI);
+    return Array.from({ length: m }, (_, k) => {
+      const phi = Math.acos(1 - (2 * (k + 0.5)) / m);
+      const th = c * phi;
+      return { x: Math.sin(phi) * Math.cos(th), y: Math.cos(phi), z: Math.sin(phi) * Math.sin(th) };
+    });
+  }
+
+  const linkText = (s, giver) => {
+    const card = s.cards.find((c) => c.giver === giver);
+    const sv = byId[giver].services;
+    return card ? sv[card.si].text : sv.map((x) => x.text).join(' / ');
+  };
+
+  // 服务一览：只有服务文字（匿名）；分配完毕：名字与服务交替，沿接龙顺序排列
+  function globeModel(s) {
+    let items;
+    if (s.screen.type === 'services') {
+      const rand = seeded(s.screen.seed);
+      items = people.flatMap((p) => p.services.map((x, si) => ({ kind: 'svc', key: svcKey(p.id, si), text: x.text })));
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+    } else {
+      items = s.chain.flatMap((id) => [
+        { kind: 'name', key: 'n:' + id, text: name(id) },
+        { kind: 'link', key: id, text: linkText(s, id) },
+      ]);
+    }
+    const pts = spiral(items.length);
+    items.forEach((it, i) => Object.assign(it, pts[i]));
+    return { items, thread: s.screen.type === 'done' };
+  }
+
+  // 当前应该转到的角度与缩放；聚焦时把目标转到正前方
+  function globeTarget(s, model, now) {
+    const g = s.globe || freshGlobe();
+    const idx = g.focus == null ? -1 : model.items.findIndex((it) => it.key === g.focus && it.kind !== 'name');
+    if (idx >= 0) {
+      const p = model.items[idx];
+      return { yaw: Math.atan2(-p.x, p.z), pitch: Math.atan2(p.y, Math.hypot(p.x, p.z)), zoom: g.zoom, focus: idx };
+    }
+    return { yaw: g.yaw0 + (now - g.t0) * GLOBE_SPEED, pitch: g.pitch, zoom: g.zoom, focus: -1 };
+  }
+
+  // 搜索下拉：完全同名 > 名字开头 > 名字包含 > 服务开头 > 服务包含，最多 8 项
+  function rankMatch(q, names, text) {
+    if (names.some((n) => n === q)) return 0;
+    if (names.some((n) => n.startsWith(q))) return 1;
+    if (names.some((n) => n.includes(q))) return 2;
+    if (text.startsWith(q)) return 3;
+    if (text.includes(q)) return 4;
+    return -1;
+  }
+
   // ---------- 查询页（数据硬编码进页面） ----------
   async function buildLookupHtml(payload) {
     const tpl = await (await fetch('lookup.html', { cache: 'no-store' })).text();
@@ -207,6 +275,12 @@ window.SC = (() => {
     generateChain,
     feasible,
     buildLookupHtml,
+    GLOBE_FOCUS_ZOOM,
+    freshGlobe,
+    globeModel,
+    globeTarget,
+    rankMatch,
+    linkText,
     lookupPayload,
   };
 })();
