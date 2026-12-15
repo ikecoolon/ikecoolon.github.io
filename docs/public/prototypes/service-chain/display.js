@@ -43,8 +43,7 @@ const V = {
       const cls = step === 'answer' ? (i === q.answer ? 'right' : 'dim') : '';
       return `<div class="opt ${cls}"><b>${'ABCD'[i]}</b>${esc(o)}</div>`;
     }).join('')}</div>`;
-    return `<div class="screen">${bar}<div class="qtext">${esc(q.text)}</div>${opts}
-      ${step === 'answer' ? `<div class="ref">${esc(q.ref)}</div>` : ''}</div>`;
+    return `<div class="screen">${bar}<div class="qtext">${esc(q.text)}</div>${opts}</div>`;
   },
 
   players(s) {
@@ -95,7 +94,7 @@ const V = {
 
   locks(s) {
     const ls = s.cards.filter((c) => c.giver);
-    return `<div class="screen"><div class="label">接龙初始状态</div>
+    return `<div class="screen"><div class="label">已定下的几环</div>
       <div class="locks">${ls.map((c) => `<div class="lock"><b>${c.revealed ? esc(name(c.giver)) : '？'} → ${esc(name(c.winner))}</b><span>${esc(byId[c.giver].services[c.si].text)}</span></div>`).join('') || '<div class="h2 muted">本次没有指定卡</div>'}</div></div>`;
   },
 
@@ -146,7 +145,7 @@ function buildGlobe(s) {
   }
   stage.innerHTML = `<div class="screen globe"><canvas width="1920" height="1080"></canvas>
     <div class="ghead">${head}</div>
-    ${model.items.map((it) => `<div class="gl ${it.kind}${it.star ? ' star' : ''}">${esc(it.text)}</div>`).join('')}
+    ${model.items.map((it) => `<div class="gl ${it.kind}${it.star ? ' star' : ''}" data-key="${esc(it.key)}">${esc(it.text)}</div>`).join('')}
     <div class="band" hidden></div>${qr}</div>`;
   GL.model = model;
   GL.els = [...stage.querySelectorAll('.gl')];
@@ -243,7 +242,7 @@ function frame() {
     const isHot = hot.has(i);
     if (isHot) {
       op = 1;
-      const base = +el.dataset.base || 30;
+      const base = +el.dataset.base || 32;
       scale = Math.max(scale, (i === t.focus ? 64 : 48) / base);
     } else if (t.focus >= 0) op *= 0.25;
     const hw = (+el.dataset.w || 0) * scale * 0.5 + 8;
@@ -274,7 +273,7 @@ function render(s) {
       GL.key = key;
       buildGlobe(s);
       GL.els.forEach((el) => {
-        el.dataset.base = parseFloat(getComputedStyle(el).fontSize) || 30;
+        el.dataset.base = parseFloat(getComputedStyle(el).fontSize) || 32;
         el.dataset.w = el.offsetWidth || 0; // 未缩放时的尺寸，用于避让
         el.dataset.h = el.offsetHeight || 0;
       });

@@ -9,3 +9,4 @@ node_modules
 # 其他产品分支留下的未跟踪构建产物
 /docs/.vuepress/
 /docs/product-design/
+/.stitch/

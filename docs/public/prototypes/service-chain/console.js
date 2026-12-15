@@ -322,7 +322,7 @@ const gate = (text, btn = '') => `<div class="gate">${text}${btn ? `<div class="
 function renderTools() {
   if (ui.confirm === 'reset')
     return `<span>清空全部进度？</span>${B('确认重置', 'reset', { kind: 'danger' })}${B('取消', 'cancel')}`;
-  return `${B('撤销 ←', 'undo', { on: history.length > 0 })}${B('打开展示窗', 'openDisplay')}${B('重置', 'askReset')}`;
+  return `${B('撤销', 'undo', { on: history.length > 0 })}${B('打开展示窗', 'openDisplay')}<span class="tools-sep"></span>${B('重置', 'askReset', { kind: 'muted-tool' })}`;
 }
 
 const STEP_LABEL = { text: '已出题，待显示选项', options: '已显示选项，待揭晓', answer: '已揭晓答案' };
@@ -341,20 +341,16 @@ function matchRow(s) {
 function renderIntro(s) {
   const t = s.screen.type;
   return `<div class="block"><h3>开场画面</h3><div class="slots c2">${B('标题', 'title', { kind: t === 'title' ? 'on' : '' })}${B('服务一览', 'services', { kind: t === 'services' ? 'on' : '' })}</div></div>
-    ${globeBlock(s, t === 'services')}${starBlock(s, t === 'services')}${searchBlock(s, '搜索服务 · 在地球仪上聚焦', '例如：火锅', t === 'services')}`;
+    ${starBlock(s, t === 'services')}${searchBlock(s, '地球仪视角 · 在左侧预览上点击聚焦、滚轮缩放、拖动旋转', '搜索服务，例如：火锅', t === 'services')}`;
 }
 
 // 题目、选项和答案在左侧预览里看，右侧只放操作和状态
 function demoBlock(s) {
   const d = s.demo;
   const free = !s.pkEnded && !activeMatch(s);
-  const step = d ? d.step : null;
-  const st = d ? `示例 ${d.i + 1} / ${samples.length} · ${STEP_LABEL[step]}` : `${samples.length} 道，不计分`;
-  return `<div class="block"><h3>规则演示 · ${st}</h3>
-    <div class="slots c3">${samples.map((_, i) => B(`示例 ${i + 1}`, 'demoShow', { on: free, kind: d && d.i === i ? 'on' : '', data: { i } })).join('')}</div>
-    <div class="slots c3">${B('显示选项', 'step', { on: free && step === 'text', data: { to: 'options', target: 'demo' } })}
-      ${B('揭晓答案', 'step', { on: free && step === 'options', data: { to: 'answer', target: 'demo' } })}
-      ${B('结束示例', 'demoEnd', { on: !!d })}</div></div>`;
+  const st = d ? `示例 ${d.i + 1} / ${samples.length} · ${STEP_LABEL[d.step]}` : `${samples.length} 道，不计分`;
+  return `<details class="block" ${free ? 'open' : ''}><summary>规则演示 · ${st}</summary>
+    <div class="slots c4">${samples.map((_, i) => B(`示例 ${i + 1}`, 'demoShow', { on: free, kind: d && d.i === i ? 'on' : '', data: { i } })).join('')}${B('结束示例', 'demoEnd', { on: !!d })}</div></details>`;
 }
 
 const EMPTY_MATCH = { p: [null, null], score: [0, 0], winner: null, q: null, asked: 0, skipped: [] };
@@ -363,10 +359,12 @@ function renderPK(s) {
   const m = activeMatch(s) || curMatch(s) || EMPTY_MATCH;
   const live = !!activeMatch(s);
   const ready = live && !m.p.includes(null);
-  const step = live && m.q ? m.q.step : null;
+  const d = !live && !s.pkEnded ? s.demo : null;
+  const step = live ? (m.q ? m.q.step : null) : d ? d.step : null;
+  const target = live ? 'match' : 'demo';
   const slot = (k) => {
     const id = m.p[k];
-    return `<div class="slot ${id ? 'filled' : ''}"><div class="nm">${id ? esc(name(id)) : '<span class="muted">待定</span>'}</div>
+    return `<div class="slot p${k} ${id ? 'filled' : ''}"><div class="nm">${id ? esc(name(id)) : '<span class="muted">待定</span>'}</div>
       <input class="pts" type="number" min="0" step="1" data-k="${k}" value="${m.score[k]}" ${live && id ? '' : 'disabled'} title="直接改分">
       <div class="sub">${B(id ? '换人' : '随机', 'reroll', { on: live && !m.q, data: { k } })}${B('清空', 'clearSlot', { on: live && !m.q && !!id, data: { k } })}</div></div>`;
   };
@@ -375,26 +373,34 @@ function renderPK(s) {
     : !live
       ? `第 ${s.matches.length} 场结束 · ${esc(name(m.p[m.winner]))} 获得指定卡`
       : `第 ${s.matches.length} 场 · 进行中`;
-  const qStatus = live && m.q ? `第 ${m.asked} 题 · ${m.q.id} · ${m.q.scored ? '已判分' : STEP_LABEL[step]}` : ready ? '选手就位后出题' : live ? '先确定两位选手' : '—';
+  const qStatus = live
+    ? (m.q ? `第 ${m.asked} 题 · ${m.q.id} · ${m.q.scored ? '已判分' : STEP_LABEL[step]}` : ready ? '选手就位后出题' : '先确定两位选手')
+    : d
+      ? `示例 ${d.i + 1} / ${samples.length} · ${STEP_LABEL[d.step]}`
+      : '—';
 
-  const canAsk = ready && (!m.q || m.q.scored) && !!nextQuestion(s, m);
+  const canAsk = live && ready && (!m.q || m.q.scored) && !!nextQuestion(s, m);
+  const canNextDemo = !!d && d.step === 'answer' && d.i + 1 < samples.length;
+  const askBtn = d
+    ? B('下一题', 'demoShow', { on: canNextDemo, kind: 'primary', data: { i: d.i + 1 } })
+    : B(live && m.asked ? '下一题' : '出题', 'ask', { on: canAsk, kind: 'primary' });
   const nameBtns = people.filter((x) => !x.host).map((x) => {
     const ok = live && !m.q && m.p.includes(null) && canPlay(s, x.id) && !m.p.includes(x.id);
     return `<button class="${played(s).has(x.id) ? 'played' : ''}" data-act="pick" data-id="${x.id}" ${ok ? '' : 'disabled'}>${esc(x.name)}</button>`;
   }).join('');
 
-  return matchRow(s) + demoBlock(s) + `<div class="block"><h3>${status}</h3>
+  return matchRow(s) + `<div class="block"><h3>${status}</h3>
       <div class="players">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>
-      <div class="slots c2" style="margin-top:8px">${B('随机两人', 'randomBoth', { on: live && !m.q })}<span></span></div></div>
+      <div class="slots c2" style="margin-top:8px">${B('随机两人', 'randomBoth', { on: live && !m.q })}<span></span></div>
+      <div class="sub-label">点名字上场</div><div class="names">${nameBtns}</div></div>
     <div class="block"><h3>出题 · ${qStatus}</h3>
-      <div class="slots c4">${B(m.asked ? '下一题' : '出题', 'ask', { on: canAsk, kind: 'primary' })}
-        ${B('显示选项', 'step', { on: step === 'text', data: { to: 'options', target: 'match' } })}
-        ${B('揭晓答案', 'step', { on: step === 'options', data: { to: 'answer', target: 'match' } })}
-        ${B('跳过此题', 'skipQ', { on: step === 'text' || step === 'options' })}</div>
-      <div class="slots c3">${[0, 1].map((k) => B('+1 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`), 'score', { on: step === 'answer' && !m.q.scored, kind: 'primary', data: { k } })).join('')}
-        ${B('本题无人得分', 'score', { on: step === 'answer' && !m.q.scored, data: { k: -1 } })}</div>
-      <div class="slots c2">${[0, 1].map((k) => B('判 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`) + ' 获胜', 'manualWin', { on: ready, kind: ready ? 'primary' : '', data: { k } })).join('')}</div></div>
-    <div class="block"><h3>点名字上场（填入空位）</h3><div class="names">${nameBtns}</div></div>`;
+      <div class="slots c3">${askBtn}${B('显示选项', 'step', { on: step === 'text', data: { to: 'options', target } })}${B('揭晓答案', 'step', { on: step === 'options', data: { to: 'answer', target } })}</div>
+      <div class="slots c3 sep-row">${B('跳过此题', 'skipQ', { on: live && (step === 'text' || step === 'options') })}<span></span><span></span></div></div>
+    <div class="block"><h3>计分</h3>
+      <div class="slots c3">${[0, 1].map((k) => B('+1 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`), 'score', { on: live && step === 'answer' && !m.q.scored, kind: `p${k}`, data: { k } })).join('')}
+        ${B('本题无人得分', 'score', { on: live && step === 'answer' && !m.q.scored, data: { k: -1 } })}</div></div>
+    <div class="block win-block"><h3>判胜</h3>
+      <div class="slots c2">${[0, 1].map((k) => B('判 ' + (m.p[k] ? esc(name(m.p[k])) : `选手 ${k + 1}`) + ' 获胜', 'manualWin', { on: ready, data: { k } })).join('')}</div></div>` + demoBlock(s);
 }
 
 function renderCards(s) {
@@ -429,14 +435,13 @@ function renderCards(s) {
     : `<div class="slots c2">${B('生成接龙…', 'askGenerate', { on: allDone, kind: allDone ? 'primary' : '' })}<span></span></div>`;
 
   return `<div class="block"><h3>指定卡 · 按 PK 场次依次使用</h3><div class="cards-status">${status}</div></div>
-    <div class="block"><h3>${card ? `第 ${t.k + 1} 张 · ${esc(name(card.winner))} 选类别` : '选类别'}</h3><div class="slots c5">${catBtns}</div>
+    <div class="block"><div class="block-head"><h3>${card ? `第 ${t.k + 1} 张 · ${esc(name(card.winner))} 选类别` : '选类别'}</h3>${B('放弃此卡', 'forfeit', { on: !!choosing, kind: 'danger sm' })}</div><div class="slots c5">${catBtns}</div>
       <div class="items">${grid}</div>
       <div class="slots c3">${B('上一页', 'page', { on: choosing && t.page > 0, data: { d: -1 } })}${B(`${t.page + 1} / ${pages} 页`, 'noop', { on: false })}${B('下一页', 'page', { on: choosing && t.page + 1 < pages, data: { d: 1 } })}</div>
       <div class="slots c2">${B('返回类别墙', 'wall', { on: choosing && !!t.cat })}<span></span></div></div>
     <div class="block"><h3>指定结果</h3><div class="picked">${picked}</div>
-      <div class="slots c3">${B('揭晓送出者', 'revealGiver', { on: !!(card && card.giver && !card.revealed) })}
-        ${B(t.k + 1 < s.cards.length ? '下一位胜者' : '查看接龙初始状态', 'nextTurn', { on: !!(card && card.giver), kind: 'primary' })}
-        ${B('放弃此卡', 'forfeit', { on: !!choosing })}</div></div>
+      <div class="slots c2">${B('揭晓送出者', 'revealGiver', { on: !!(card && card.giver && !card.revealed) })}
+        ${B(t.k + 1 < s.cards.length ? '下一位胜者' : '查看已定下的几环', 'nextTurn', { on: !!(card && card.giver), kind: 'primary' })}</div></div>
     <div class="block"><h3>生成接龙</h3>${gen}${ui.msg ? `<div class="muted">${esc(ui.msg)}</div>` : ''}</div>`;
 }
 
@@ -468,11 +473,6 @@ function starBlock(s, on) {
       <span class="t">★ ${esc(it.x.text)}<span class="k">${esc(it.p.name)}</span></span></button>`).join('')}</div>`;
 }
 
-function globeBlock(s, on) {
-  return `<div class="block"><h3>地球仪 · 在左侧预览上滚轮缩放、拖动旋转</h3>
-    <div class="slots c2">${B('复位', 'gReset', { on })}<span></span></div></div>`;
-}
-
 function searchBlock(s, title, placeholder, on) {
   const q = ui.query.trim();
   const sug = on ? suggestions(s, q) : [];
@@ -480,7 +480,7 @@ function searchBlock(s, title, placeholder, on) {
   const list = sug.length
     ? `<div class="suggest">${sug.map((x, i) => `<button class="${i === ui.sel ? 'sel' : ''}" data-act="pickSug" data-i="${i}">${esc(x.label)}${x.sub ? `<span class="k">${esc(x.sub)}</span>` : ''}</button>`).join('')}</div>`
     : on && q ? '<div class="muted" style="margin-top:4px">没有匹配</div>' : '';
-  return `<div class="block"><h3>${title}</h3><input type="search" id="q" autocomplete="off" value="${esc(ui.query)}" placeholder="${placeholder}" ${on ? '' : 'disabled'}>${list}</div>`;
+  return `<div class="block"><h3>${title}</h3><div class="search-row"><input type="search" id="q" autocomplete="off" value="${esc(ui.query)}" placeholder="${placeholder}" ${on ? '' : 'disabled'}>${B('复位', 'gReset', { on })}</div>${list}</div>`;
 }
 
 function renderChain(s) {
@@ -489,15 +489,15 @@ function renderChain(s) {
       <div class="slots c2">${B('下载查询页', 'download', { kind: ui.builtAt ? '' : 'primary' })}${B('预览查询页', 'previewLookup')}</div>
       <div class="line" style="flex-wrap:nowrap"><input type="url" id="lookupUrl" placeholder="上传后的查询页网址" value="${esc(s.lookup ? s.lookup.url : '')}">${B('保存', 'saveUrl')}</div>
       <div class="muted" style="margin-top:4px">${s.lookup ? '分配完毕页会显示这个网址的二维码' : '填好网址后，分配完毕页才会显示二维码'}</div></div>
-    <div class="block"><h3>全部揭晓 · 在左侧预览上滚轮缩放、拖动旋转</h3>
-      <div class="slots c2">${B('分配完毕', 'done', { kind: t === 'done' ? 'on' : 'primary' })}${B('复位', 'gReset', { on: t === 'done' })}</div></div>
-    ${searchBlock(s, '搜索 · 在地球仪上聚焦', '名字或服务，例如：火锅、何乐', t === 'done')}`;
+    <div class="block"><h3>全部揭晓</h3>
+      <div class="slots c2">${B('分配完毕', 'done', { kind: t === 'done' ? 'on' : 'primary' })}<span></span></div></div>
+    ${searchBlock(s, '地球仪视角 · 在左侧预览上点击聚焦、滚轮缩放、拖动旋转', '名字或服务，例如：火锅、何乐', t === 'done')}`;
 }
 
 // 预览下方的主持人信息：大屏正在显示什么，以及只给主持人看的数字和细节
 const SCREEN_NAME = {
   title: '标题', services: '服务一览', q: '题目', players: '选手亮相', win: 'PK 胜者', wall: '指定卡 · 类别墙', list: '指定卡 · 服务列表',
-  picked: '指定卡 · 指定结果', locks: '接龙初始状态', ready: '接龙已生成', done: '分配完毕',
+  picked: '指定卡 · 指定结果', locks: '已定下的几环', ready: '接龙已生成', done: '分配完毕',
 };
 function renderInfo(s) {
   const t = s.screen.type;
@@ -529,7 +529,7 @@ function renderInfo(s) {
     if (c.giver) add('送出者', c.revealed ? esc(name(c.giver)) : '<span class="muted">未揭晓</span>');
   } else if (t === 'locks') {
     const ls = s.cards.filter((c) => c.giver);
-    add('初始状态', `${ls.length} 环 · 送出者未揭晓 ${ls.filter((c) => !c.revealed).length} 环`);
+    add('已定下', `${ls.length} 环 · 送出者未揭晓 ${ls.filter((c) => !c.revealed).length} 环`);
   } else if (s.chain && (t === 'ready' || t === 'done')) {
     add('规模', `${s.chain.length} 人 · ${s.chain.length} 环`);
     add('查询页', s.lookup ? '已填网址，分配完毕页显示二维码' : '<span class="muted">未填网址，分配完毕页不显示二维码</span>');
@@ -637,7 +637,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// 预览上拖动旋转、滚轮缩放：直接改视角并同步，不进撤销历史
+// 预览上点击聚焦、拖动旋转、滚轮缩放：直接改视角并同步，不进撤销历史
 const grab = document.getElementById('grab');
 let drag = null;
 let pending = false;
@@ -652,11 +652,14 @@ const viewSave = () => {
 };
 grab.addEventListener('pointerdown', (e) => {
   const t = SC.globeTarget(state, SC.globeModel(state), Date.now());
-  drag = { x: e.clientX, y: e.clientY, yaw: t.yaw, pitch: t.pitch };
+  drag = { x: e.clientX, y: e.clientY, yaw: t.yaw, pitch: t.pitch, moved: false };
   grab.setPointerCapture(e.pointerId);
 });
 grab.addEventListener('pointermove', (e) => {
   if (!drag) return;
+  // 移动超过几像素才算拖动，轻点留给点击聚焦
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+  drag.moved = true;
   const g = state.globe || (state.globe = SC.freshGlobe());
   g.focus = null;
   g.yaw0 = drag.yaw + (e.clientX - drag.x) * 0.008;
@@ -665,7 +668,30 @@ grab.addEventListener('pointermove', (e) => {
   viewSave();
 });
 const endDrag = () => (drag = null);
-grab.addEventListener('pointerup', endDrag);
+// 点击预览上的标签：在展示窗文档里找鼠标下面可见的那个标签
+function labelAt(cx, cy) {
+  const frame = grab.parentElement.querySelector('iframe');
+  const doc = frame && frame.contentDocument;
+  if (!doc) return null;
+  const r = frame.getBoundingClientRect();
+  const x = (cx - r.left) * (frame.clientWidth / r.width);
+  const y = (cy - r.top) * (frame.clientHeight / r.height);
+  let best = null;
+  for (const el of doc.querySelectorAll('.gl[data-key]')) {
+    if (+el.style.opacity < 0.1) continue;
+    const b = el.getBoundingClientRect();
+    if (x < b.left || x > b.right || y < b.top || y > b.bottom) continue;
+    if (!best || (+el.style.zIndex || 0) > (+best.style.zIndex || 0)) best = el;
+  }
+  return best && best.dataset.key.replace(/^n:/, '');
+}
+grab.addEventListener('pointerup', (e) => {
+  const click = drag && !drag.moved;
+  endDrag();
+  if (!click) return;
+  const key = labelAt(e.clientX, e.clientY);
+  if (key) A.focusKey({ key });
+});
 grab.addEventListener('pointercancel', endDrag);
 grab.addEventListener('wheel', (e) => {
   e.preventDefault();

@@ -162,7 +162,7 @@ window.SC = (() => {
   }
 
   // ---------- 地球仪（控制台与展示窗共用同一套几何，保证两边转到同一角度） ----------
-  const GLOBE_SPEED = (Math.PI * 2) / 60000; // 约 60 秒一圈
+  const GLOBE_SPEED = (Math.PI * 2) / 120000; // 约 2 分钟一圈
   const GLOBE_FOCUS_ZOOM = 2.2;
   const freshGlobe = () => ({ zoom: 1, pitch: -0.3, yaw0: 0, t0: Date.now(), focus: null });
 
